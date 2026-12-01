@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}[hidden]{display:none!important}#panel .nav{font-size:11px;font-weight:600;color:var(--accent);text-decoration:none}</style>
+<title>Interiér Nemošice 77</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-bleed 3D canvas; one floating control panel (top-left), zoom stack (bottom-right), status strip (bottom-left) */
+:root {
+  --bg: #e9eaea;            /* KEIM světle šedá */
+  --panel: rgba(250, 250, 248, 0.92);
+  --ink: #23272a;
+  --muted: #61686d;
+  --line: rgba(56, 62, 66, 0.16);
+  --accent: #7a5236;        /* ořech */
+  --frame: #383e42;         /* RAL 7016 */
+  --on-frame: #f3f2ef;
+  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.92); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.92); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-ui); overflow: hidden; }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+#labels { position: fixed; inset: 0; pointer-events: none; }
+.lbl { font: 600 11px/1.25 var(--font-ui); color: #23272a; background: rgba(255,255,255,0.86); padding: 3px 7px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,0.15); text-align: center; }
+.lbl b { font-family: var(--font-num); font-weight: 500; color: #7a5236; }
+.lbl span { font-family: var(--font-num); font-weight: 400; font-size: 10px; color: #61686d; }
+.lbl.small { font-size: 10px; padding: 1px 5px; }
+#panel { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); width: 300px; max-width: calc(100vw - 24px); max-height: calc(100% - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto;
+  background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 5; }
+#panel header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+#panel h1 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: 0.01em; text-wrap: balance; }
+#panel h1 small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
+#panel.collapsed > :not(header) { display: none; }
+.sec { display: flex; flex-direction: column; gap: 7px; }
+.sec > .cap { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button, select { font: 600 12px var(--font-ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.on { background: var(--frame); color: var(--on-frame); border-color: var(--frame); }
+select { width: 100%; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.slider { display: grid; grid-template-columns: 56px 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.slider output { font-family: var(--font-num); font-size: 12px; min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px; font-size: 12px; }
+.toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+.meta { font-family: var(--font-num); font-size: 11px; color: var(--muted); line-height: 1.45; }
+#photoRow { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+#ptStatus { font-family: var(--font-num); font-size: 11px; color: var(--accent); min-height: 14px; }
+#zoom { position: fixed; right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+#zoom button { width: 40px; height: 40px; font-size: 20px; line-height: 1; background: var(--panel); padding: 0; }
+#status { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font-family: var(--font-num); font-size: 11px; color: #23272a; background: rgba(255,255,255,0.75); padding: 4px 8px; border-radius: 5px; z-index: 4; pointer-events: none; }
+#help { position: fixed; right: max(64px, calc(env(safe-area-inset-right, 0px) + 64px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 320px; max-width: calc(100vw - 90px); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.5; display: none; z-index: 6; }
+#help.show { display: block; }
+#help h2 { margin: 0 0 6px; font-size: 13px; }
+#help kbd { font-family: var(--font-num); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+#help ul { margin: 0; padding-left: 16px; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; font: 600 13px var(--font-ui); color: var(--muted); background: var(--bg); z-index: 10; }
+body.ready #loading { display: none; }
+@media (max-width: 520px) { #panel { width: calc(100vw - 24px); max-height: 55%; } #help { right: 60px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D model domu"></canvas>
+<div id="labels"></div>
+<div id="loading">Načítám model domu…</div>
+
+<aside id="panel" aria-label="Ovládání">
+  <header>
+    <h1>Nemošice 77 · interiér<small>kuchyň a koupelna 2.NP podle návrhu designéra</small></h1><a class="nav" href="../">← Exteriér</a>
+    <button id="panelToggle" aria-label="Sbalit panel">▾</button>
+  </header>
+
+  <div class="sec">
+    <span class="cap">Pohled</span>
+    <select id="preset" aria-label="Předvolený pohled"></select>
+    <div class="seg"><button data-mode="orbit" class="on">Kolem domu</button><button data-mode="walk">Chůze</button></div>
+  </div>
+
+  <div class="sec">
+    <span class="cap">Slunce · Nemošice, 50,006° s. š.</span>
+    <div class="slider"><label for="day">Datum</label><input id="day" type="range" min="1" max="365" step="1"><output id="dateLabel"></output></div>
+    <div class="slider"><label for="hour">Čas</label><input id="hour" type="range" min="0" max="24" step="0.25"><output id="timeLabel"></output></div>
+    <div class="meta" id="sunLabel"></div>
+    <div class="row">
+      <select id="season" aria-label="Roční období" style="width:auto;flex:1">
+        <option value="auto">Období podle data</option><option value="jaro">Jaro</option><option value="leto">Léto</option><option value="podzim">Podzim</option><option value="zima">Zima (sníh)</option>
+      </select>
+      <button id="nightBtn">Noc</button>
+    </div>
+    <div class="meta">právě: <span id="seasonLabel"></span></div>
+  </div>
+
+  <div class="sec">
+    <span class="cap">Zobrazit</span>
+    <div class="toggles">
+      <label><input type="checkbox" data-t="roof" id="t-roof">Střecha</label>
+      <label><input type="checkbox" data-t="furniture" id="t-furn">Nábytek</label>
+      <label><input type="checkbox" data-t="labels" id="t-lab">Popisky místností</label>
+      <label><input type="checkbox" data-t="shadows" id="t-sh">Stínování</label>
+      <label><input type="checkbox" data-t="blinds" id="t-bl">Rolety a závěsy</label>
+      <label><input type="checkbox" data-t="gate" id="t-gate">Otevřít bránu</label>
+      <label><input type="checkbox" data-t="cut2" id="t-cut">Řez nad 1.NP</label>
+    </div>
+  </div>
+
+  <div class="sec">
+    <span class="cap">Foto režim</span>
+    <label id="photoRow"><input type="checkbox" id="photo">Fotorealistický výpočet po zastavení kamery</label>
+    <div id="ptStatus"></div>
+  </div>
+
+  <div class="sec">
+    <div class="row"><button id="btnPerson">Přemístit postavu 180 cm</button><button id="helpBtn">Ovládání</button></div>
+  </div>
+</aside>
+
+<div id="zoom"><button id="zin" aria-label="Přiblížit">+</button><button id="zout" aria-label="Oddálit">−</button></div>
+<div id="help" role="dialog" aria-label="Ovládání">
+  <h2>Ovládání</h2>
+  <ul>
+    <li>Trackpad dvěma prsty: otáčení · sevření prstů: zoom · <kbd>Shift</kbd> + dva prsty: posun</li>
+    <li>Myš: tažení otáčí, pravé tlačítko nebo <kbd>Shift</kbd> + tažení posouvá</li>
+    <li>Kolem domu: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> otáčení, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> posun, <kbd>Q</kbd>/<kbd>E</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
+    <li>Chůze: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nebo šipky, <kbd>Shift</kbd> běh, tažením se rozhlížíš. Zdi, nábytek i schody mají kolize.</li>
+    <li><kbd>F</kbd> přepne chůzi, <kbd>P</kbd> foto režim, <kbd>Alt</kbd> + klik přemístí postavu</li>
+  </ul>
+</div>
+<div id="status">1.NP sv 2,81 m · 2.NP +3,350 · podhled 2,55 m</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js",
+  "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"
+} }
+</script>
+<script type="module">
+window.__CFG = {"mode":"interior","startPreset":"1.09"};
+try {
+  window.__MODEL = await (await fetch('../model.json')).json();
+  await import('../app.js');
+} catch (e) {
+  console.error(e);
+  document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;
+}
+</script>
+
+</body>
+</html>
