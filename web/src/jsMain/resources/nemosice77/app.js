@@ -12,7 +12,7 @@ const CFG = window.__CFG;
 const C = M.consts;
 const $ = (s) => document.querySelector(s);
 const state = {
-  mode: 'orbit', roof: true, furniture: true, lens: 20, labels: CFG.mode === 'interior', shadows: true,
+  mode: 'orbit', roof: true, furniture: true, lens: 20, labels: false, shadows: true,
   blinds: false, gate: false, portal: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
 };
 
@@ -441,6 +441,20 @@ for (const r of M.roofwin) {
 { const gs = []; const L = C.ROOF_X[1] - C.ROOF_X[0] + 0.02, w = 0.21, a = Math.atan(C.TAN);
   for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(L, 0.012, w); g.rotateX(s * a); g.translate((C.ROOF_X[0] + C.ROOF_X[1]) / 2, C.RIDGE + 0.03 - Math.sin(a) * w / 2 * 1.0 + 0.0, C.ZR + s * Math.cos(a) * w / 2); gs.push(g); }
   addMesh(mergeGeometries(gs), 'flashing', 'roof'); }
+// standing seams (falcovaná krytina): 35 mm high seams every 530 mm running eave → ridge, interrupted by roof windows and the chimney
+{ const gs = [], a = Math.atan(C.TAN), cs = Math.cos(a), sp = 0.53, sw = 0.022, sh = 0.035, [cx, cz] = M.consts.chimney;
+  const seg = (x, za, zb) => { if (zb - za < 0.05) return; const zc = (za + zb) / 2, g = new THREE.BoxGeometry(sw, sh, (zb - za) / cs);
+    g.rotateX((zc < C.ZR ? -1 : 1) * a); g.translate(x, roofOut(zc) + sh / 2 / cs, zc); gs.push(g); };
+  for (let x = C.ROOF_X[0] + sp / 2; x < C.ROOF_X[1] - 0.1; x += sp) {
+    for (const [z0, z1] of [[C.EAVE_Z[0] + 0.02, C.ZR - 0.10], [C.ZR + 0.10, C.EAVE_Z[1] - 0.02]]) {
+      const cuts = [];
+      for (const r of M.roofwin) if (x > r.x0 - 0.03 && x < r.x1 + 0.03) cuts.push([r.za - 0.03, r.zb + 0.03]);
+      if (Math.abs(x - cx) < 0.32) cuts.push([cz - 0.32, cz + 0.32]);
+      let z = z0; for (const [ca, cb] of cuts.filter(c => c[1] > z0 && c[0] < z1).sort((p, q) => p[0] - q[0])) { seg(x, z, Math.min(ca, z1)); z = Math.max(z, cb); }
+      seg(x, z, z1);
+    }
+  }
+  addMesh(mergeGeometries(gs), 'roof', 'roof', { collide: false }); }
 // PV panels
 { const gs = []; for (const [xa, xb, za, zb] of M.pv) { const cz = (za + zb) / 2; const gg = new THREE.BoxGeometry(xb - xa, 0.035, (zb - za) / Math.cos(Math.atan(C.TAN))); gg.rotateX(Math.atan(C.TAN)); gg.translate((xa + xb) / 2, roofOut(cz) + 0.10, cz); gs.push(gg); } addMesh(mergeGeometries(gs), 'pv', 'roof'); }
 
