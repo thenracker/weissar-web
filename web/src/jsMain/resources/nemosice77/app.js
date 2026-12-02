@@ -229,7 +229,13 @@ MAT.railmesh.userData.uvScale = 0.25;
 MAT.glass = new THREE.MeshPhysicalMaterial({ color: 0xdfe8ec, roughness: 0.03, metalness: 0, transmission: 0, ior: 1.5, thickness: 0.02, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, specularIntensity: 1 });
 MAT.glass.userData.isGlass = true;
 MAT.glassFrost = MAT.glass;
-function glassForPT(on) { const g = MAT.glass; if (on) { g.transmission = 1; g.opacity = 1; g.color.set(0xffffff); g.depthWrite = true; } else { g.transmission = 0; g.opacity = 0.16; g.color.set(0xdfe8ec); g.depthWrite = false; } g.needsUpdate = true; }
+// path tracer: window glass is left out entirely. Light through a transmissive pane can only arrive by a lucky bounce
+// (no direct sky/sun sampling through it), which keeps interiors noisy forever; a clear pane is nearly invisible anyway.
+let glassHidden = [];
+function glassForPT(on) {
+  if (on) { glassHidden = []; scene.traverse(o => { if (o.isMesh && o.visible && o.material === MAT.glass) { o.visible = false; glassHidden.push(o); } }); }
+  else { for (const o of glassHidden) o.visible = true; glassHidden = []; }
+}
 MAT.lampOn = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
 
 // world-space UVs (box projection) for non-indexed geometry
@@ -1017,7 +1023,7 @@ canvas.addEventListener('pointerup', (e) => { const d = drag; drag = null; if (d
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 const keys = {};
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (R || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;   // render in progress: controls are locked
   keys[e.code] = true;
   if (e.key === '+' || e.key === '=') zoom(0.85); if (e.key === '-') zoom(1.18);
   if (e.code === 'KeyF') setMode(state.mode === 'orbit' ? 'walk' : 'orbit');
@@ -1253,19 +1259,43 @@ for (const bm of blindPanels) {
 // ---------------------------------------------------------------- photo mode (three-gpu-pathtracer) + auto exposure
 let pt = null, ptDirty = true, ptReset = true, ptLib = null, ptReady = false;
 async function setPhoto(on) {
-  state.photo = on; $('#photo').checked = on; $('#ptStatus').textContent = on ? 'připravuji…' : '';
+  state.photo = on; if (on) setRStatus('připravuji výpočet…', 0);
   if (on && !ptLib) {
-    try { ptLib = await import('three-gpu-pathtracer'); } catch (e) { console.error(e); $('#ptStatus').textContent = 'path tracer se nepodařilo načíst'; state.photo = false; return; }
+    try { ptLib = await import('three-gpu-pathtracer'); } catch (e) { console.error(e); setRStatus('fotorealistický výpočet se nepodařilo načíst', 0); state.photo = false; return; }
   }
   if (on && !pt) {
     pt = new ptLib.WebGLPathTracer(renderer); pt.tiles.set(4, 4); pt.bounces = 4; pt.transmissiveBounces = 3; pt.filterGlossyFactor = 0.5; pt.minSamples = 1; pt.fadeDuration = 300; pt.renderDelay = 0; pt.dynamicLowRes = false; pt.textureSize.set(1024, 1024);
+    pt._pathTracer.material.setDefine('RANDOM_TYPE', 0);   // the default stratified-list sampler returns a dead sample for ~20 % of pixels on Apple GPUs (ANGLE/Metal): those pixels stay black forever. PCG is fine.
     pt.renderScale = 1 / DPR_FULL;   // trace at 1 px per CSS px (Retina would be 2.25× the work), denoiser hides the softness
-    // we put the image on the canvas ourselves (once per finished sample, not after every tile), through an edge-aware denoiser
+    // we put the image on the canvas ourselves (once per finished sample, not after every tile), through the G-buffer denoiser below
     pt.renderToCanvas = false; pt.rasterizeScene = false;
-    ptDisp = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).translate(0, 0, -1), new ptLib.DenoiseMaterial({ blending: THREE.NoBlending, depthTest: false, depthWrite: false, premultipliedAlpha: renderer.getContextAttributes().premultipliedAlpha }));
-    ptDisp.frustumCulled = false; ptDispScene.add(ptDisp);
   }
   glassForPT(on); leavesForPT(on); ptDirty = true; moved();
+}
+// ---------------------------------------------------------------- render button: locks the controls, renders at the chosen size, offers a PNG
+let R = null;   // { w, h, spp, t0, s0, done }
+function screenRes() { const d = window.devicePixelRatio || 1; return [Math.round(screen.width * d), Math.round(screen.height * d)]; }
+function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); return sec < 90 ? `${sec} s` : sec < 5400 ? `${Math.round(sec / 60)} min` : `${(sec / 3600).toFixed(1)} h`; }
+function setRStatus(t, frac) { $('#rbarText').textContent = t; if (frac !== undefined) $('#rprog i').style.width = `${Math.round(100 * Math.min(1, frac))}%`; }
+function startRender() {
+  if (R) return;
+  const v = $('#rRes').value, [w, h] = v === 'screen' ? screenRes() : [+v, Math.round(+v * 9 / 16)];
+  R = { w, h, spp: +$('#rQ').value, t0: 0, s0: 0, done: false };
+  for (const k in keys) keys[k] = false; drag = null;
+  document.body.classList.add('rendering'); $('#rClose').textContent = 'Zrušit'; setRStatus('připravuji výpočet…', 0);
+  renderer.setPixelRatio(1); dprMoving = false; renderer.setSize(w, h, false); camera.aspect = w / h; applyLens();
+  setPhoto(true);
+}
+function endRender() {
+  if (!R) return;
+  R = null; document.body.classList.remove('rendering');
+  setPhoto(false); renderer.setPixelRatio(DPR_FULL); resize(); moved();
+}
+function downloadRender() {
+  if (!R || !pt || pt.samples < 1) return;
+  showPT();   // draw and snapshot in the same task, so the (non-preserved) drawing buffer is still there
+  const name = `nemosice77_${($('#preset').selectedOptions[0]?.textContent || 'pohled').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}_${R.w}x${R.h}_${Math.floor(pt.samples)}vz.png`;
+  canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }, 'image/png');
 }
 // crowns use outward 'volume' normals for raster; the path tracer needs true face normals or it shades them black
 function leavesForPT(on) {
@@ -1277,14 +1307,92 @@ function leavesForPT(on) {
   }
 }
 // samples where the image stops visibly changing: sunny exterior converges fast, interiors lit only through windows need many more
-const PT_TARGET = () => 256;   // with the denoiser ~64 samples already look clean, 256 is fully converged
-let ptExposure = 0, ptMeasuredAt = 0, slowFrames = 0, ptFences = [], ptDisp = null, ptShown = -1;
-const ptDispScene = new THREE.Scene(), ptDispCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+const PT_TARGET = () => R ? R.spp : 128;
+let ptExposure = 0, ptMeasuredAt = 0, slowFrames = 0, ptFences = [], ptShown = -1;
 function showPT() {
-  const dn = ptDisp.material, k = THREE.MathUtils.clamp(1 - pt.samples / PT_TARGET(), 0.15, 1);
-  dn.uniforms.map.value = pt.target.texture; dn.uniforms.opacity.value = 1;
-  dn.uniforms.sigma.value = 1.0 + 4.0 * k; dn.uniforms.threshold.value = 0.04 / Math.max(0.05, renderer.toneMappingExposure);
-  renderer.setRenderTarget(null); renderer.render(ptDispScene, ptDispCam);
+  if (!DN.ready) dnPrepare();
+  const spp = Math.max(1, pt.samples), W = DN.a.width, H = DN.a.height, px = DN.px;
+  px.set(1 / W, 1 / H);
+  DN.demod.uniforms.tPT.value = pt.target.texture; DN.demod.uniforms.clampL.value = 40 / Math.max(0.05, renderer.toneMappingExposure);
+  dnPass(DN.demod, DN.a);
+  // à-trous wavelet filter guided by the raster normal/depth: smooths the indirect light over flat surfaces, stops at edges.
+  // luminance edge-stopping is loose at few samples (noise looks like edges) and tightens as the image converges
+  const it = W * H > 3e6 ? 6 : 5, sL = THREE.MathUtils.clamp(8 / Math.sqrt(spp), 0.3, 2.0);
+  let src = DN.a, dst = DN.b;
+  for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; u.sL.value = sL; dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
+  DN.final.uniforms.tIrr.value = src.texture;
+  dnPass(DN.final, null);
+}
+// ---------------------------------------------------------------- render denoiser: raster G-buffer (normal+depth, albedo) + edge-aware à-trous
+const DN = { ready: false, nd: null, alb: null, a: null, b: null, basic: new Map(), px: new THREE.Vector2() };
+const dnScene = new THREE.Scene(), dnCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), dnMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+dnMesh.frustumCulled = false; dnScene.add(dnMesh);
+function dnPass(mat, target) { dnMesh.material = mat; renderer.setRenderTarget(target); renderer.render(dnScene, dnCam); renderer.setRenderTarget(null); }
+{
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const q = (u, fs, tm = false) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: tm, blending: THREE.NoBlending });
+  DN.ndMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+    vertexShader: 'varying vec3 vP; varying vec2 vUv; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.); vP = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: '#ifdef ALPHA\nuniform sampler2D map; uniform float cut;\n#endif\nvarying vec3 vP; varying vec2 vUv; void main(){\n#ifdef ALPHA\nif (texture2D(map, vUv).a < cut) discard;\n#endif\nvec3 n = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(n, vP) > 0.) n = -n; gl_FragColor = vec4(n, -vP.z); }' });
+  DN.ndA = new Map();
+  DN.demod = q({ tPT: { value: null }, tAlb: { value: null }, clampL: { value: 10 } },
+    'uniform sampler2D tPT, tAlb; uniform float clampL; varying vec2 vUv; void main(){ vec3 c = texture2D(tPT, vUv).rgb; float L = dot(c, vec3(.2126,.7152,.0722)); if (L > clampL) c *= clampL / L; gl_FragColor = vec4(c / max(texture2D(tAlb, vUv).rgb, vec3(0.03)), 1.); }');
+  DN.atrous = q({ tIrr: { value: null }, tND: { value: null }, px: { value: DN.px }, stepW: { value: 1 }, sL: { value: 1 } }, `
+    uniform sampler2D tIrr, tND; uniform vec2 px; uniform float stepW, sL; varying vec2 vUv;
+    float lum(vec3 c) { return dot(c, vec3(.2126,.7152,.0722)); }
+    void main() {
+      vec4 c = texture2D(tIrr, vUv); vec4 nd = texture2D(tND, vUv);
+      if (nd.a <= 0.) { gl_FragColor = c; return; }
+      vec2 g = 0.5 * vec2(texture2D(tND, vUv + vec2(px.x, 0.)).a - texture2D(tND, vUv - vec2(px.x, 0.)).a, texture2D(tND, vUv + vec2(0., px.y)).a - texture2D(tND, vUv - vec2(0., px.y)).a);
+      float lc = lum(c.rgb); vec3 sum = vec3(0.); float ws = 0.;
+      for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+        vec2 o = vec2(float(i), float(j)) * stepW; vec2 uv = vUv + o * px;
+        vec4 qn = texture2D(tND, uv); if (qn.a <= 0.) continue;
+        vec3 q = texture2D(tIrr, uv).rgb;
+        float k = (i == 0 ? 0.375 : abs(i) == 1 ? 0.25 : 0.0625) * (j == 0 ? 0.375 : abs(j) == 1 ? 0.25 : 0.0625);
+        float wn = pow(max(0., dot(nd.xyz, qn.xyz)), 64.);
+        float wz = exp(-abs(qn.a - nd.a - dot(g, o)) / (abs(dot(g, o)) * 0.5 + 0.004 * nd.a + 0.002));
+        float lq = lum(q); float wl = exp(-abs(lq - lc) / (sL * (lq + lc) + 1e-4));
+        float w = k * wn * wz * wl; sum += q * w; ws += w;
+      }
+      gl_FragColor = vec4(ws > 1e-6 ? sum / ws : c.rgb, 1.);
+    }`);
+  DN.final = q({ tIrr: { value: null }, tAlb: { value: null }, tND: { value: null }, tPT: { value: null } },
+    `uniform sampler2D tIrr, tAlb, tND, tPT; varying vec2 vUv;
+    void main() { vec3 c = texture2D(tND, vUv).a > 0. ? texture2D(tIrr, vUv).rgb * max(texture2D(tAlb, vUv).rgb, vec3(0.03)) : texture2D(tPT, vUv).rgb;
+      gl_FragColor = vec4(c, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, true);
+}
+// G-buffer for the current camera at the drawing-buffer size: normal + view depth, and unlit albedo (each material drawn as MeshBasic)
+function dnPrepare() {
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), W = sz.x, H = sz.y;
+  const mk = (type, samples = 0) => new THREE.WebGLRenderTarget(W, H, { type, samples, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  if (!DN.a || DN.a.width !== W || DN.a.height !== H) {
+    for (const k of ['nd', 'alb', 'a', 'b']) if (DN[k]) DN[k].dispose();
+    DN.nd = mk(THREE.FloatType); DN.alb = mk(THREE.HalfFloatType, W * H < 3e6 ? 4 : 0); DN.a = mk(THREE.HalfFloatType); DN.b = mk(THREE.HalfFloatType);
+  }
+  const bg = scene.background, fog = scene.fog, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.autoUpdate;
+  scene.background = null; scene.fog = null; renderer.setClearColor(0x000000, 0); renderer.shadowMap.autoUpdate = false;
+  // normal+depth pass; alpha-tested leaf cards need their own variant or the crowns render as solid blobs
+  const swapped = [];
+  scene.traverseVisible(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material; let n = DN.ndMat;
+    if (m.alphaTest > 0 && m.map) { n = DN.ndA.get(m); if (!n) { n = DN.ndMat.clone(); n.defines = { ALPHA: 1 }; n.uniforms = { map: { value: m.map }, cut: { value: m.alphaTest } }; DN.ndA.set(m, n); } }
+    swapped.push([o, m]); o.material = n; });
+  renderer.setRenderTarget(DN.nd); renderer.clear(); renderer.render(scene, camera);
+  for (const [o, m] of swapped) o.material = m;
+  swapped.length = 0;
+  scene.traverseVisible(o => { if (!o.isMesh || !o.material || Array.isArray(o.material)) return; const m = o.material; let b = DN.basic.get(m);
+    if (!b) { b = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); DN.basic.set(m, b); }
+    b.color.copy(m.color || new THREE.Color(1, 1, 1)); if (b.map !== (m.map || null) || b.vertexColors !== !!m.vertexColors || b.alphaTest !== (m.alphaTest || 0)) { b.map = m.map || null; b.vertexColors = !!m.vertexColors; b.alphaTest = m.alphaTest || 0; b.needsUpdate = true; }
+    swapped.push([o, m]); o.material = b; });
+  renderer.setRenderTarget(DN.alb); renderer.clear(); renderer.render(scene, camera);
+  for (const [o, m] of swapped) o.material = m;
+  renderer.setRenderTarget(null); scene.background = bg; scene.fog = fog; renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sh;
+  DN.demod.uniforms.tAlb.value = DN.alb.texture; DN.atrous.uniforms.tND.value = DN.nd.texture;
+  Object.assign(DN.final.uniforms, { tAlb: { value: DN.alb.texture }, tND: { value: DN.nd.texture }, tPT: { value: pt.target.texture } });
+  DN.final.uniformsNeedUpdate = true; DN.ready = true;
 }
 // average luminance of the path-traced buffer (downsampled blit to the 64×40 AE target, no tone mapping)
 const aeBlit = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false,
@@ -1331,7 +1439,9 @@ function buildUI() {
   $('#day').oninput = () => { state.day = +$('#day').value; updateSun(); };
   $('#hour').oninput = () => { state.hour = +$('#hour').value; updateSun(); };
   $('#season').onchange = () => { state.season = $('#season').value; applySeason(); };
-  $('#photo').onchange = () => setPhoto($('#photo').checked);
+  $('#renderBtn').onclick = startRender; $('#rDl').onclick = downloadRender;
+  $('#rClose').onclick = () => { if (R && !R.done && pt && pt.samples >= 8 && !confirm('Zrušit rozpracovaný render?')) return; endRender(); };
+  { const o = $('#rRes').querySelector('[value=screen]'), [w, h] = screenRes(); o.textContent = `Celý displej · ${w} × ${h}`; }
   $('#zin').onclick = () => zoom(0.8); $('#zout').onclick = () => zoom(1.25);
   const lens = $('#lens'); lens.value = String(state.lens); lens.onchange = () => { state.lens = +lens.value; applyLens(); };
   $('#nightBtn').onclick = () => { state.hour = 21.5; $('#hour').value = state.hour; updateSun(); };
@@ -1341,6 +1451,7 @@ function buildUI() {
 
 // ---------------------------------------------------------------- loop
 function resize() {
+  if (R) return;   // the drawing buffer is the render size until the render is closed
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); labelRenderer.setSize(w, h); camera.aspect = w / h; applyLens();
 }
 window.addEventListener('resize', resize);
@@ -1380,8 +1491,8 @@ function frame(now) {
   const sinceMove = now - lastMove;
   const idle = sinceMove > 700;
   // dynamic resolution: render lighter while moving, sharpen when the camera stops
-  if (sinceMove < 120 && !dprMoving && DPR_MOVE < DPR_FULL) { renderer.setPixelRatio(DPR_MOVE); dprMoving = true; needsRender = true; }
-  if (sinceMove > 250 && dprMoving) { renderer.setPixelRatio(DPR_FULL); dprMoving = false; needsRender = true; }
+  if (!R && sinceMove < 120 && !dprMoving && DPR_MOVE < DPR_FULL) { renderer.setPixelRatio(DPR_MOVE); dprMoving = true; needsRender = true; }
+  if (!R && sinceMove > 250 && dprMoving) { renderer.setPixelRatio(DPR_FULL); dprMoving = false; needsRender = true; }
   // exposure: cheap heuristic while moving, one measured correction after the camera stops (no GPU stalls during motion)
   let targetE = heuristicExposure();
   if (!aeDone && sinceMove > 350 && !state.photo) { aeMeasured = measureExposure(); aeDone = true; }
@@ -1393,27 +1504,29 @@ function frame(now) {
   if (labelsDirty && sinceMove > 150) { labelOcclusion(); labelsDirty = false; needsRender = true; }
   if (state.photo && idle && pt) {
     if (ptDirty) { preparePT(); ptReset = true; }
-    if (ptReset) { ptShown = -1; const ind = indoorFactor() > 0; pt.renderScale = (ind ? 0.5 : 1) / DPR_FULL;
-      const px = canvas.width * canvas.height * pt.renderScale * pt.renderScale, n = Math.min(32, Math.max(2, Math.ceil(Math.sqrt(px / (ind ? 650 : 4500))))); pt.tiles.set(n, n);    // measured on M1 Pro: ~11 µs/px/sample indoors, ~1.5 outdoors → ~7 ms tiles
-      pt.updateCamera(); pt.reset(); ptReset = false; ptExposure = 0; ptMeasuredAt = 0; slowFrames = 0; }
+    if (ptReset) { ptShown = -1; const ind = indoorFactor() > 0; pt.renderScale = 1;   // drawing buffer is already exactly the render size
+      const px = canvas.width * canvas.height, n = Math.min(64, Math.max(1, Math.ceil(Math.sqrt(px / (ind ? 18000 : 70000))))); pt.tiles.set(n, n);    // M1 Pro, whole-frame: ~2 µs/px/sample indoors, ~0.5 outdoors → ~40 ms tiles. Small tiles cost a lot of fixed overhead each (8×8 tiles were 4× slower)
+      pt.updateCamera(); pt.reset(); DN.ready = false; ptReset = false; ptExposure = 0; ptMeasuredAt = 0; slowFrames = 0; if (R) R.t0 = 0; }
     const tgt = PT_TARGET();
-    if (pt.samples >= tgt) { if (ptShown < tgt) { showPT(); ptShown = tgt; } $('#ptStatus').textContent = `hotovo: ${Math.floor(pt.samples)} vzorků (stačí pohnout kamerou)`; return; }   // converged: leave the GPU alone
+    if (pt.samples >= tgt) { if (ptShown < tgt) { showPT(); ptShown = tgt; } if (R && !R.done) { R.done = true; setRStatus(`hotovo · ${R.w} × ${R.h} · ${tgt} vzorků · ${fmtDur((performance.now() - R.t0) / 1000)}`, 1); $('#rClose').textContent = 'Zavřít'; } return; }   // finished: leave the GPU alone
     // The browser happily queues unlimited GPU work, which is what froze the whole desktop. So: batches of small tiles (~7 ms GPU each),
     // a fence after each batch and at most 2 batches in flight (more tiles per batch barely helped: the fence round trip is the limit).
     const gl = renderer.getContext();
     ptFences = ptFences.filter(f => { const st = gl.clientWaitSync(f, 0, 0); if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) { gl.deleteSync(f); return false; } return true; });
-    if (ptFences.length >= 2) return;
-    const per = 3;
+    if (ptFences.length >= 1) return;   // one ~40 ms tile in flight: the GPU stays busy but the desktop compositor still gets its turn between tiles
+    const per = 1;
     for (let i = 0; i < per && pt.samples < tgt; i++) pt.renderSample();
     // expose for the path-traced image itself (indirect light makes it brighter/darker than the raster estimate)
     for (const at of [2, 16, 100]) if (pt.samples >= at && ptMeasuredAt < at) { ptExposure = measurePT(); ptMeasuredAt = at; if (at === 2) { exposure = ptExposure; renderer.toneMappingExposure = exposure; } }
     if (pt.samples >= 1 && Math.floor(pt.samples) > ptShown) { ptShown = Math.floor(pt.samples); showPT(); }
     ptFences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
-    $('#ptStatus').textContent = `fotorealistický výpočet: ${Math.floor(pt.samples)} / ${tgt} vzorků`;
+    if (R) { if (!R.t0 && pt.samples > 0) { R.t0 = performance.now(); R.s0 = pt.samples; }
+      const s = pt.samples, el = R.t0 ? (performance.now() - R.t0) / 1000 : 0, rate = el > 3 ? (s - R.s0) / el : 0;
+      setRStatus(`${R.w} × ${R.h} · ${Math.floor(s)} / ${tgt} vzorků` + (rate > 0 ? ` · zbývá ~${fmtDur((tgt - s) / rate)}` : ''), s / tgt); }
     $('#labels').style.visibility = 'hidden';
     return;
   }
-  if (state.photo) $('#ptStatus').textContent = 'pohyb – čekám, až se kamera zastaví…';
+
   if (!needsRender) return;
   needsRender = false;
   renderer.render(scene, camera); $('#labels').style.visibility = 'visible';
@@ -1557,6 +1670,8 @@ window.__api = {
     Object.assign(pt, opts.pt || {}); if (opts.scale) pt.renderScale = opts.scale; pt.tiles.set(1, 1); pt.reset();
     for (let i = 0; i < 3; i++) pt.renderSample(); sync(); const s0 = pt.samples, t0 = performance.now(); for (let i = 0; i < (opts.n || 8); i++) pt.renderSample(); sync();
     return { msPerSample: Math.round((performance.now() - t0) / (pt.samples - s0)), w: pt.target.width, h: pt.target.height, bounces: pt.bounces }; },
+  ptStats: () => { const w = pt.target.width, h = pt.target.height, b = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(pt.target, 0, 0, w, h, b); let nan = 0, zero = 0, inf = 0; for (let i = 0; i < b.length; i += 4) { const v = b[i] + b[i + 1] + b[i + 2]; if (v !== v) nan++; else if (!isFinite(v)) inf++; else if (v === 0) zero++; } return { w, h, nan, inf, zero }; },
+  ptObj: () => pt, renderer, startRender, endRender, R: () => R,
   samples: () => pt ? pt.samples : 0, ptTiles: () => pt ? pt.tiles.x : 0, exposure: () => exposure,
   walkR: (r) => { WALK_R = r; },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
