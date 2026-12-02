@@ -18,8 +18,10 @@ const state = {
 
 // ---------------------------------------------------------------- renderer
 const canvas = $('#c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const DPR_FULL = Math.min(window.devicePixelRatio, 1.5), DPR_MOVE = Math.min(window.devicePixelRatio, 1.0);
+renderer.setPixelRatio(DPR_FULL);
+renderer.shadowMap.autoUpdate = false;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -27,7 +29,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const labelRenderer = new CSS2DRenderer({ element: $('#labels') });
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, 1, 0.08, 2000);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1500);
 scene.add(camera);
 
 // ---------------------------------------------------------------- procedural textures
@@ -216,9 +218,10 @@ MAT.wiremesh = new THREE.MeshStandardMaterial({ map: TEX.mesh, transparent: true
 MAT.wiremesh.userData.uvScale = 0.5;
 MAT.railmesh = new THREE.MeshStandardMaterial({ map: TEX.railmesh, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.6 });
 MAT.railmesh.userData.uvScale = 0.25;
-MAT.glass = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, metalness: 0, transmission: 1, ior: 1.5, thickness: 0.02, transparent: true, opacity: 1, side: THREE.DoubleSide, specularIntensity: 1 });
+MAT.glass = new THREE.MeshPhysicalMaterial({ color: 0xdfe8ec, roughness: 0.03, metalness: 0, transmission: 0, ior: 1.5, thickness: 0.02, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, specularIntensity: 1 });
 MAT.glass.userData.isGlass = true;
-MAT.glassFrost = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transmission: 1, ior: 1.5, thickness: 0.01, transparent: true, side: THREE.DoubleSide });
+MAT.glassFrost = MAT.glass;
+function glassForPT(on) { const g = MAT.glass; if (on) { g.transmission = 1; g.opacity = 1; g.color.set(0xffffff); g.depthWrite = true; } else { g.transmission = 0; g.opacity = 0.16; g.color.set(0xdfe8ec); g.depthWrite = false; } g.needsUpdate = true; }
 MAT.lampOn = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
 
 // world-space UVs (box projection) for non-indexed geometry
@@ -577,6 +580,8 @@ TEX.leaves = canvasTex(256, 256, (g, w, h) => {
   }
 });
 const leafMats = [];
+const LEAF = {};
+function leafMat(kind) { if (!LEAF[kind]) { LEAF[kind] = new THREE.MeshStandardMaterial({ color: kind === 'willow' ? 0x6f8f3a : 0x557f33, map: TEX.leaves, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }); LEAF[kind].userData.uvScale = 1; LEAF[kind].userData.kind = kind; } return LEAF[kind]; }
 function tree(x, z, h = 6, r = 2.2, kind = 'fruit') {
   const y = terrainH(x, z);
   const th = h * (kind === 'willow' ? 0.42 : 0.38);
@@ -603,8 +608,7 @@ function tree(x, z, h = 6, r = 2.2, kind = 'fruit') {
     g.setAttribute('color', new THREE.Float32BufferAttribute([sh, sh, sh, sh, sh, sh, sh, sh, sh, sh, sh, sh], 3));
     cards.push(g.toNonIndexed());
   }
-  const cm = new THREE.MeshStandardMaterial({ color: kind === 'willow' ? 0x6f8f3a : 0x557f33, map: TEX.leaves, alphaTest: 0.5, transparent: false, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
-  cm.userData.uvScale = 1;
+  const cm = leafMat(kind);
   const geo = mergeGeometries(cards); geo.computeVertexNormals();
   // soft "crown" normals: point away from crown centre so lighting reads as a volume
   const pp = geo.attributes.position, nn = geo.attributes.normal; const cv = new THREE.Vector3(x, cy, z), tv = new THREE.Vector3();
@@ -800,10 +804,10 @@ function applySeason() {
   MAT.grass.color.set(s === 'leto' ? 0xffffff : s === 'jaro' ? 0xf0fff0 : s === 'podzim' ? 0xe6dcc0 : 0xffffff);
   for (const t of trees) {
     t.visible = s !== 'zima';
-    t.material.color.set(s === 'jaro' ? (t.userData.kind === 'fruit' ? 0xe9eedd : 0x86a84e) : s === 'leto' ? (t.userData.kind === 'willow' ? 0x6f8f3a : 0x557f33) : s === 'podzim' ? 0xc07a2c : 0x557f33);
+    t.material.color.set(s === 'jaro' ? (t.material.userData.kind === 'fruit' ? 0xe9eedd : 0x86a84e) : s === 'leto' ? (t.material.userData.kind === 'willow' ? 0x6f8f3a : 0x557f33) : s === 'podzim' ? 0xc07a2c : 0x557f33);
   }
   $('#seasonLabel').textContent = { jaro: 'jaro', leto: 'léto', podzim: 'podzim', zima: 'zima' }[s];
-  ptDirty = true;
+  ptDirty = true; needsRender = true; renderer.shadowMap.needsUpdate = true;
 }
 function updateSun() {
   const y = 2026; const dt = new Date(Date.UTC(y, 0, 1)); dt.setUTCDate(state.day);
@@ -817,8 +821,9 @@ function updateSun() {
   sun.intensity = 3.2 * day; sun.color.setRGB(1, 0.80 + 0.18 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5), 0.62 + 0.36 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5));
   sun.castShadow = state.shadows && day > 0.01;
   const night = sp.alt < -0.035;
-  for (const l of roomLights) l.intensity = night ? 18 : 0;
-  for (const l of extLights) l.intensity = night ? 12 : 0;
+  for (const l of roomLights) { l.intensity = night ? 18 : 0; l.visible = night; }
+  for (const l of extLights) { l.intensity = night ? 12 : 0; l.visible = night; }
+  renderer.shadowMap.needsUpdate = true; needsRender = true;
   MAT.lampOn.emissiveIntensity = night ? 3 : 0;
   buildSky();
   const ds = utc.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -826,7 +831,7 @@ function updateSun() {
   $('#timeLabel').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   const azDeg = (sp.az * 180 / Math.PI).toFixed(0), altDeg = (sp.alt * 180 / Math.PI).toFixed(1);
   $('#sunLabel').textContent = `slunce: výška ${altDeg}°, azimut ${azDeg}° ${off === 2 ? '(SELČ)' : '(SEČ)'}`;
-  applySeason(); ptDirty = true;
+  applySeason(); ptDirty = true; needsRender = true;
 }
 
 // ---------------------------------------------------------------- labels
@@ -879,7 +884,8 @@ function applyWalk() {
   const d = new THREE.Vector3(Math.sin(walk.yaw) * Math.cos(walk.pitch), Math.sin(walk.pitch), Math.cos(walk.yaw) * Math.cos(walk.pitch));
   camera.lookAt(camera.position.clone().add(d));
 }
-function moved() { lastMove = performance.now(); if (pt) pt.reset && 0; ptReset = true; }
+let needsRender = true, aeDone = false, labelsDirty = true;
+function moved() { lastMove = performance.now(); ptReset = true; needsRender = true; aeDone = false; labelsDirty = true; }
 function rotate(dx, dy) {
   if (state.mode === 'orbit') { orbit.theta -= dx; orbit.phi -= dy; applyOrbit(); }
   else { walk.yaw -= dx; walk.pitch = THREE.MathUtils.clamp(walk.pitch - dy, -1.4, 1.4); applyWalk(); }
@@ -925,7 +931,7 @@ function onClick(e) {
   const rect = canvas.getBoundingClientRect(); const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
   ray.setFromCamera(v, camera); ray.firstHitOnly = true;
   const hit = ray.intersectObject(collider, false)[0];
-  if (hit && hit.face && Math.abs(hit.face.normal.y) > 0.6) { person.position.copy(hit.point); placing = false; $('#btnPerson').classList.remove('on'); ptDirty = true; }
+  if (hit && hit.face && Math.abs(hit.face.normal.y) > 0.6) { person.position.copy(hit.point); placing = false; $('#btnPerson').classList.remove('on'); ptDirty = true; renderer.shadowMap.needsUpdate = true; moved(); }
 }
 // walking with collisions (BVH shapecast, two spheres)
 const tmpV = new THREE.Vector3(), tmpS = new THREE.Sphere(), tmpBox = new THREE.Box3();
@@ -1024,6 +1030,7 @@ function goPreset(i) {
 }
 
 // ---------------------------------------------------------------- toggles
+let lastShadows = true;
 function syncToggles() {
   G.roof.visible = state.roof && !state.cut2; G.roofin.visible = state.roof && !state.cut2;
   G.n2.visible = !state.cut2; G.slab.visible = !state.cut2;
@@ -1031,7 +1038,8 @@ function syncToggles() {
   G.labels.children.forEach(o => { o.visible = state.labels && (!state.cut2 || o.userData.floor === 1); });
   G.blinds.visible = state.blinds; curtains.forEach(c => { c.open.visible = !state.blinds; c.closed.visible = state.blinds; });
   renderer.shadowMap.enabled = state.shadows; sun.castShadow = state.shadows && sunAlt > 0;
-  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  if (lastShadows !== state.shadows) { scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); lastShadows = state.shadows; }
+  renderer.shadowMap.needsUpdate = true;
   // win group: hide 2.NP windows when cut
   G.win.children.forEach(m => { m.visible = !(state.cut2 && m.geometry.boundingBox?.min.y > C.FL2 - 0.1); });
   const gate = G.gate.getObjectByName('gate'); gate.position.z = state.gate ? -3.1 : 0;
@@ -1050,7 +1058,7 @@ function curtain(x0, z0, x1, z1, y0, y1) {
   };
   const closed = addMesh(mk(L, L / 2), 'fabric', 'n1', { collide: false });
   const open = addMesh(mergeGeometries([mk(0.45, 0.25), mk(0.45, L - 0.25)]), 'fabric', 'n1', { collide: false });
-  closed.geometry.computeBoundingBox(); curtains.push({ open, closed });
+  closed.userData.keep = open.userData.keep = true; closed.geometry.computeBoundingBox(); curtains.push({ open, closed });
 }
 curtain(17.38, 1.12, 17.38, 8.2, 0.02, 2.75);
 curtain(14.75, 8.88, 16.6, 8.88, 0.02, 2.75);
@@ -1064,7 +1072,16 @@ async function setPhoto(on) {
     try { ptLib = await import('three-gpu-pathtracer'); } catch (e) { console.error(e); $('#ptStatus').textContent = 'path tracer se nepodařilo načíst'; state.photo = false; return; }
   }
   if (on && !pt) { pt = new ptLib.WebGLPathTracer(renderer); pt.tiles.set(2, 2); pt.renderScale = 1; pt.minSamples = 1; pt.fadeDuration = 300; pt.renderDelay = 0; pt.dynamicLowRes = false; pt.textureSize.set(1024, 1024); }
-  ptDirty = true; moved();
+  glassForPT(on); leavesForPT(on); ptDirty = true; moved();
+}
+// crowns use outward 'volume' normals for raster; the path tracer needs true face normals or it shades them black
+function leavesForPT(on) {
+  for (const t of trees) {
+    const g = t.geometry;
+    if (on) { if (!g.userData.crownN) g.userData.crownN = g.attributes.normal.array.slice(); g.computeVertexNormals(); }
+    else if (g.userData.crownN) { g.attributes.normal.array.set(g.userData.crownN); g.attributes.normal.needsUpdate = true; }
+    t.material.vertexColors = !on; t.material.needsUpdate = true;
+  }
 }
 function preparePT() {
   // path tracer cannot render CSS labels; glass already physical
@@ -1129,30 +1146,93 @@ function indoorFactor() {
   return inside ? 1 : 0;
 }
 let envK = 1;
+function heuristicExposure() {
+  const day = THREE.MathUtils.smoothstep(sunAlt, -0.08, 0.15);
+  const inside = indoorFactor();
+  return THREE.MathUtils.lerp(2.2, 1.0, day) * (inside ? 1.7 : 1.0);
+}
+let dprMoving = false;
 function frame(now) {
+  requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (state.mode === 'walk') walkTick(dt); else orbitTick(dt);
-  const idle = now - lastMove > 700;
-  occTimer -= dt; if (occTimer <= 0) { labelOcclusion(); occTimer = 0.2; }
+  const anyKey = Object.values(keys).some(Boolean);
+  if (state.mode === 'walk') { if (anyKey || walk.vy !== 0) walkTick(dt); } else if (anyKey) orbitTick(dt);
+  const sinceMove = now - lastMove;
+  const idle = sinceMove > 700;
+  // dynamic resolution: render lighter while moving, sharpen when the camera stops
+  if (sinceMove < 120 && !dprMoving && DPR_MOVE < DPR_FULL) { renderer.setPixelRatio(DPR_MOVE); dprMoving = true; needsRender = true; }
+  if (sinceMove > 250 && dprMoving) { renderer.setPixelRatio(DPR_FULL); dprMoving = false; needsRender = true; }
+  // exposure: cheap heuristic while moving, one measured correction after the camera stops (no GPU stalls during motion)
+  let targetE = heuristicExposure();
+  if (!aeDone && sinceMove > 350 && !state.photo) { aeMeasured = measureExposure(); aeDone = true; }
+  if (aeDone && aeMeasured) { const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06); targetE = Math.min(aeMeasured * key / 0.22, sunAlt < -0.05 ? 6 : 40); }
   const ek = indoorFactor() ? 0.28 : 0.85; envK += (ek - envK) * Math.min(1, dt * 4); scene.environmentIntensity = envK;
-  aeTimer -= dt;
-  if (aeTimer <= 0 && !(state.photo && idle && ptReady)) {
-    const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06);
-    const t = Math.min(measureExposure() * key / 0.22, sunAlt < -0.05 ? 6 : 40); exposure += (t - exposure) * (now - lastMove < 1500 ? 0.35 : 0.6); renderer.toneMappingExposure = exposure; aeTimer = 0.25;
-  }
+  if (Math.abs(targetE - exposure) > 0.005 || Math.abs(ek - envK) > 0.005) { exposure += (targetE - exposure) * Math.min(1, dt * 5); renderer.toneMappingExposure = exposure; needsRender = true; }
+  if (labelsDirty && sinceMove > 150) { labelOcclusion(); labelsDirty = false; needsRender = true; }
   if (state.photo && idle && pt) {
     if (ptDirty) { preparePT(); ptReset = true; }
     if (ptReset) { pt.updateCamera(); pt.reset(); ptReset = false; }
     pt.renderSample();
     $('#ptStatus').textContent = `fotorealistický výpočet: ${Math.floor(pt.samples)} vzorků`;
     $('#labels').style.visibility = 'hidden';
-  } else {
-    if (state.photo) $('#ptStatus').textContent = 'pohyb – čekám, až se kamera zastaví…';
-    renderer.render(scene, camera); $('#labels').style.visibility = 'visible';
-    labelRenderer.render(scene, camera);
+    return;
   }
-  requestAnimationFrame(frame);
+  if (state.photo) $('#ptStatus').textContent = 'pohyb – čekám, až se kamera zastaví…';
+  if (!needsRender) return;
+  needsRender = false;
+  renderer.render(scene, camera); $('#labels').style.visibility = 'visible';
+  labelRenderer.render(scene, camera);
 }
+let aeMeasured = 0;
+
+// ---------------------------------------------------------------- merge static meshes (draw calls: hundreds -> tens)
+function mergeStatic() {
+  const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights']);
+  const keepNames = new Set(['terrain', 'roof|roof', 'pergolaRoof', 'stairs']);
+  scene.updateMatrixWorld(true);
+  let before = 0, after = 0;
+  for (const [gname, grp] of Object.entries(G)) {
+    if (skipGroups.has(gname)) continue;
+    const buckets = new Map();
+    for (const m of [...grp.children]) {
+      if (!m.isMesh || keepNames.has(m.name) || m.userData.keep || m.userData.walkOnly) continue;
+      const mat = m.material; if (Array.isArray(mat)) continue;
+      const g0 = m.geometry; if (!g0.boundingBox) g0.computeBoundingBox();
+      const up = gname === 'win' ? (g0.boundingBox.min.y > C.FL2 - 0.1 ? 'u' : 'd') : '';
+      const key = mat.uuid + '|' + colliders.includes(m) + '|' + m.castShadow + up;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(m);
+    }
+    for (const list of buckets.values()) {
+      before += list.length;
+      if (list.length < 2) { after++; continue; }
+      const mat = list[0].material, collide = colliders.includes(list[0]);
+      const geos = list.map(m => {
+        let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        g.applyMatrix4(m.matrix);
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', g.attributes.position);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        out.setAttribute('normal', g.attributes.normal);
+        if (mat.map) out.setAttribute('uv', g.attributes.uv || new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (mat.vertexColors) out.setAttribute('color', g.attributes.color || new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+        return out;
+      });
+      const merged = mergeGeometries(geos);
+      if (!merged) { after += list.length; continue; }
+      merged.computeBoundingBox(); merged.computeBoundingSphere();
+      const mm = new THREE.Mesh(merged, mat); mm.castShadow = list[0].castShadow; mm.receiveShadow = true;
+      if (mat.userData.kind) mm.userData.kind = mat.userData.kind;
+      grp.add(mm); after++;
+      for (const m of list) { grp.remove(m); m.geometry.dispose(); const i = colliders.indexOf(m); if (i >= 0) colliders.splice(i, 1); }
+      if (collide) colliders.push(mm);
+    }
+  }
+  // trees list now refers to merged canopy meshes
+  trees.length = 0; G.trees.children.forEach(m => { if (m.material.userData.kind) trees.push(m); });
+  console.log('mergeStatic', before, '->', after);
+}
+mergeStatic();
 
 // ---------------------------------------------------------------- init
 buildUI();
@@ -1168,6 +1248,7 @@ window.__api = {
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
   view: (t, r, th, ph) => { setMode('orbit'); orbit.target.set(...t); orbit.r = r; orbit.theta = th; orbit.phi = ph; applyOrbit(); moved(); },
   walkAt: (x, z, lx, ly, lz, fy = 0) => { setMode('walk'); walk.pos.set(x, groundAt(new THREE.Vector3(x, fy + 0.3, z), 0.6) ?? fy, z); walk.yaw = Math.atan2(lx - x, lz - z); walk.pitch = Math.atan2(ly - walk.pos.y - 1.62, Math.hypot(lx - x, lz - z)); applyWalk(); moved(); },
+  bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { orbit.theta += 0.02; applyOrbit(); renderer.render(scene, camera); } const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; let me = 0, li = 0; scene.traverse(o => { if (o.isMesh) me++; if (o.isLight) li++; }); return { msPerFrame: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes: me, lights: li, programs: renderer.info.programs.length }; },
   ground: (x, y, z) => groundAt(new THREE.Vector3(x, y, z), 0.6),
   hits: (x, y, z) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0)); r.firstHitOnly = false; return r.intersectObject(collider, false).slice(0, 6).map(h => +h.point.y.toFixed(3)); },
   floorMeshes: () => colliders.filter(m => /concrete_polished/.test(m.name)).map(m => ({ n: m.name, v: m.geometry.attributes.position.count, vis: m.visible, par: m.parent.name })),
