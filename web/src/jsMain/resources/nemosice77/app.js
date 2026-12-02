@@ -257,7 +257,7 @@ function finalizeGeo(geo, mat) {
 
 // ---------------------------------------------------------------- groups
 const G = {};
-for (const k of ['n1', 'n2', 'slab', 'roof', 'roofin', 'win', 'site', 'neigh', 'furn', 'blinds', 'lights', 'outdoor', 'labels', 'trees', 'gate', 'portal']) { G[k] = new THREE.Group(); G[k].name = k; scene.add(G[k]); }
+for (const k of ['n1', 'n2', 'slab', 'roof', 'roofin', 'win', 'site', 'neigh', 'furn', 'blinds', 'lights', 'outdoor', 'labels', 'trees', 'gate', 'portal', 'doors1', 'doors2', 'curt']) { G[k] = new THREE.Group(); G[k].name = k; scene.add(G[k]); }
 const colliders = [];   // meshes used for walking collision
 function addMesh(geo, matName, group, opts = {}) {
   const mat = typeof matName === 'string' ? MAT[matName] : matName;
@@ -273,6 +273,24 @@ function boxGeo(sx, sy, sz, cx, cy, cz, ry = 0) {
   const g = new THREE.BoxGeometry(sx, sy, sz); if (ry) g.rotateY(ry); g.translate(cx, cy, cz); return g;
 }
 function addBox(mat, group, sx, sy, sz, cx, cy, cz, ry = 0, opts) { return addMesh(boxGeo(sx, sy, sz, cx, cy, cz, ry), mat, group, opts); }
+
+// ---------------------------------------------------------------- animated parts (doors, portal, gate, blinds, curtains)
+// t: 0 = closed/up, 1 = open/down; apply(eased t) moves the objects; meshes = what you can aim at (Space / click)
+const ANIM = [];
+const ease = (t) => t * t * (3 - 2 * t);
+function anim(o) { o.t = o.t ?? 0; o.target = o.t; o.speed = o.speed || 0.9; o.meshes = o.meshes || []; ANIM.push(o); o.apply(ease(o.t)); for (const m of o.meshes) m.userData.anim = o; return o; }
+function setAnim(o, v) { if (!o) return; const tg = v ? 1 : 0; if (o.target !== tg) { o.target = tg; if (typeof needsRender !== 'undefined') needsRender = true; } }
+function animTick(dt) {
+  let any = false, ended = false;
+  for (const o of ANIM) {
+    if (o.t === o.target) continue;
+    o.t = o.target > o.t ? Math.min(o.target, o.t + dt * o.speed) : Math.max(o.target, o.t - dt * o.speed);
+    o.apply(ease(o.t)); any = true; if (o.t === o.target) ended = true;
+  }
+  if (any) { needsRender = true; renderer.shadowMap.needsUpdate = true; ptDirty = true; ptReset = true; }
+  if (ended) buildCollider();
+  return any;
+}
 // box between two points in XZ (a thin beam/plank along a->b)
 function beam(mat, group, a, b, w, y0, y1, opts) {
   const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
@@ -303,6 +321,7 @@ for (const e of M.extra) {
 
 // ---------------------------------------------------------------- windows
 const windowMeshes = [];
+let GATE = null;
 let PORTAL = null;
 const blindPanels = [];
 function quadGeo(p0, p1, p2, p3) {
@@ -333,7 +352,7 @@ function addWindow(o) {
     // Millennium Plus door: opaque anthracite leaf (opened inward like in plan), narrow glass strip
     addMesh(mergeGeometries(frame), 'frame', grp);
     const d = M.doors.find(dd => dd.ext === o.id);
-    if (d) addDoorLeaf(d, 'frame', 2.30, 0.07);
+    if (d) addDoorLeaf(d, 'frame', 2.30, 0.07, o.id === 'O17');
     return;
   }
   addMesh(mergeGeometries(frame), 'frame', grp);
@@ -350,6 +369,8 @@ function addWindow(o) {
     const lg = addMesh(quadGeo(P(la + lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y1 - fw - lw, dep / 2 + 0.07), P(la + lw, y1 - fw - lw, dep / 2 + 0.07)), 'glass', leaf, { cast: false, collide: false });
     windowMeshes.push(lg);
     PORTAL = { leaf, slide: lb - la, z0: o.c + la, z1: o.c + lb, x0: o.face - 0.75, x1: o.face + 0.25 };
+    const lm = []; leaf.traverse(m => { if (m.isMesh) lm.push(m); });
+    PORTAL.anim = anim({ kind: 'portal', key: 'portal', meshes: lm, speed: 0.4, apply: (t) => leaf.position.set(0, 0, (PORTAL.slide - 0.08) * t) });
     return;
   }
   const glass = quadGeo(P(-w / 2 + fw, y0 + fw, dep / 2), P(w / 2 - fw, y0 + fw, dep / 2), P(w / 2 - fw, y1 - fw, dep / 2), P(-w / 2 + fw, y1 - fw, dep / 2));
@@ -413,15 +434,24 @@ for (const r of M.roofwin) {
 { const gs = []; for (const [xa, xb, za, zb] of M.pv) { const cz = (za + zb) / 2; const gg = new THREE.BoxGeometry(xb - xa, 0.035, (zb - za) / Math.cos(Math.atan(C.TAN))); gg.rotateX(Math.atan(C.TAN)); gg.translate((xa + xb) / 2, roofOut(cz) + 0.10, cz); gs.push(gg); } addMesh(mergeGeometries(gs), 'pv', 'roof'); }
 
 // ---------------------------------------------------------------- doors (leaves open as drawn in plan)
-function addDoorLeaf(d, mat = 'walnut', hh = null, thick = 0.04) {
+function addDoorLeaf(d, mat = 'walnut', hh = null, thick = 0.04, catFlap = false) {
+  // leaf on a hinge pivot; closed by default, Space (walk) or click (orbit) swings it open as drawn in the plan
   const H = hh || (d.hh - 0.02);
-  const a = d.h, b = d.o; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) - 0.02;
-  const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-  const g = new THREE.BoxGeometry(L, H, thick); g.translate(L / 2 + 0.01, H / 2 + 0.005, 0); g.rotateY(-ang); g.translate(a[0], d.y, a[1]);
-  addMesh(g, mat, d.y > 1 ? 'n2' : 'n1');
-  // handle
-  const hx = a[0] + Math.cos(ang) * (L - 0.07), hz = a[1] + Math.sin(ang) * (L - 0.07);
-  addBox('chrome_black', d.y > 1 ? 'n2' : 'n1', 0.02, 0.02, 0.16, hx, d.y + 1.05, hz, -ang + Math.PI / 2, { collide: false });
+  const a = d.h; const L = Math.hypot(d.c[0] - a[0], d.c[1] - a[1]) - 0.02;
+  const angC = Math.atan2(d.c[1] - a[1], d.c[0] - a[0]), angO = Math.atan2(d.o[1] - a[1], d.o[0] - a[0]);
+  let dA = angO - angC; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
+  const piv = new THREE.Group(); piv.position.set(a[0], d.y, a[1]); G[d.y > 1 ? 'doors2' : 'doors1'].add(piv);
+  const g = new THREE.BoxGeometry(L, H, thick); g.translate(L / 2 + 0.01, H / 2 + 0.005, 0);
+  const meshes = [addMesh(g, mat, piv)];
+  for (const s of [-1, 1]) {   // lever handles on both sides + roses
+    meshes.push(addBox('chrome_black', piv, 0.14, 0.018, 0.018, L - 0.13, 1.05, s * (thick / 2 + 0.045), 0, { collide: false }));
+    meshes.push(addBox('chrome_black', piv, 0.012, 0.018, 0.05, L - 0.07, 1.05, s * (thick / 2 + 0.02), 0, { collide: false }));
+  }
+  if (catFlap) {   // kočičí dvířka (dříve štěrbina O03) v dolní části křídla
+    meshes.push(addBox('steel_black', piv, 0.26, 0.24, thick + 0.02, L / 2 + 0.01, 0.20, 0, 0, { collide: false }));
+    meshes.push(addBox('anthracite_matte', piv, 0.20, 0.18, thick + 0.03, L / 2 + 0.01, 0.20, 0, 0, { collide: false, cast: false }));
+  }
+  return anim({ kind: 'door', meshes, speed: 0.9, apply: (t) => { piv.rotation.y = -(angC + dA * t); } });
 }
 for (const d of M.doors) if (!d.ext) addDoorLeaf(d);
 
@@ -596,6 +626,7 @@ function terrainH(x, z) {
   for (const z of [zA, bk.z0, bk.z1, gt.z0, gt.z1, (gt.z1 + zB) / 2, zB]) gp.push(boxGeo(0.05, 1.5, 0.05, x + 0.1, 0.75, z));
   addMesh(mergeGeometries(laths), 'lath', 'site'); addMesh(mergeGeometries(gp), 'steel_grey', 'site');
   const gate = addMesh(mergeGeometries([...gateL, boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 0.12, (gt.z0 + gt.z1) / 2), boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 1.45, (gt.z0 + gt.z1) / 2)]), 'lath', 'gate'); gate.name = 'gate';
+  { const L = gt.z1 - gt.z0 + 0.05; GATE = anim({ kind: 'gate', key: 'gate', meshes: [gate], speed: 0.22, apply: (t) => gate.position.set(-0.09 * Math.min(1, t * 6), 0, L * t) }); }
   // elektroměrový pilíř (cihla) at the fence
   // elektroměrová dvojskříňka in the fence line between branka and gate (photo + TZ: zděný pilíř, příprava pro FVE)
   { const z0 = bk.z1 + 0.05, z1 = gt.z0 - 0.05, zc = (z0 + z1) / 2;
@@ -758,7 +789,7 @@ function roundedBoxGeo(w, h, d, r, roundSide = 1) {
   addBox('walnut', F, 0.40, 2.20, 1.45, 8.35, y + 1.10, 3.25);                           // tall cabinet (plan, west wall)
   // shower 900×900, quarter-round glass (render)
   addBox('microcement', F, 0.90, 0.03, 0.90, 10.55, y + 0.015, 3.54);
-  { const g = new THREE.CylinderGeometry(0.88, 0.88, 1.95, 24, 1, true, -Math.PI / 2, Math.PI / 2); g.translate(10.996, y + 1.0, 3.99); addMesh(g, 'glass', F, { cast: false }); }
+  { const g = new THREE.CylinderGeometry(0.88, 0.88, 1.95, 24, 1, true, Math.PI, Math.PI / 2); g.translate(10.996, y + 1.0, 3.99); addMesh(g, 'glass', F, { cast: false }); }
   addBox('chrome_black', F, 0.02, 0.02, 0.30, 10.98, y + 2.05, 3.60);
 }
 
@@ -973,13 +1004,40 @@ window.addEventListener('keydown', (e) => {
   if (e.key === '+' || e.key === '=') zoom(0.85); if (e.key === '-') zoom(1.18);
   if (e.code === 'KeyF') setMode(state.mode === 'orbit' ? 'walk' : 'orbit');
   if (e.code === 'KeyP') setPhoto(!state.photo);
+  if ((e.code === 'Space' || e.code === 'KeyE') && state.mode === 'walk') { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); const o = aimAt(new THREE.Vector2(0, 0), 2.8); if (o) toggleAnim(o); }
 });
+// aim at doors / portal / gate / curtains
+const aimRay = new THREE.Raycaster();
+function shown(m) { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }
+function aimAt(ndc, maxD) {
+  const ms = []; for (const o of ANIM) for (const m of o.meshes) if (shown(m)) ms.push(m);
+  if (!ms.length) return null;
+  aimRay.setFromCamera(ndc, camera); aimRay.far = maxD; aimRay.firstHitOnly = false;
+  const hit = aimRay.intersectObjects(ms, false)[0]; if (!hit) return null;
+  aimRay.firstHitOnly = true; const wall = collider && aimRay.intersectObject(collider, false)[0];
+  if (wall && wall.distance < hit.distance - 0.12) return null;
+  return hit.object.userData.anim || null;
+}
+const NAMES = { door: ['otevřít dveře', 'zavřít dveře'], portal: ['otevřít portál', 'zavřít portál'], gate: ['otevřít bránu', 'zavřít bránu'], curtain: ['zatáhnout závěs', 'roztáhnout závěs'] };
+function toggleAnim(o) {
+  setAnim(o, o.target < 0.5);
+  if (o.key) { state[o.key] = o.target > 0.5; document.querySelectorAll(`[data-t="${o.key}"]`).forEach(el => { el.checked = state[o.key]; }); }
+  updateHint(true);
+}
+const hintEl = document.createElement('div'); hintEl.id = 'hint'; document.body.appendChild(hintEl);
+let hintFor = null;
+function updateHint(force) {
+  const o = state.mode === 'walk' ? aimAt(new THREE.Vector2(0, 0), 2.8) : null;
+  if (o === hintFor && !force) return; hintFor = o;
+  hintEl.innerHTML = o ? `<kbd>Mezerník</kbd> ${NAMES[o.kind][o.target > 0.5 ? 1 : 0]}` : '';
+  hintEl.classList.toggle('show', !!o);
+}
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 const ray = new THREE.Raycaster();
 let placing = false;
 function onClick(e) {
-  if (!placing && !e.altKey) return;
   const rect = canvas.getBoundingClientRect(); const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  if (!placing && !e.altKey) { const o = aimAt(v, state.mode === 'walk' ? 2.8 : 300); if (o) toggleAnim(o); return; }
   ray.setFromCamera(v, camera); ray.firstHitOnly = true;
   const hit = ray.intersectObject(collider, false)[0];
   if (hit && hit.face && Math.abs(hit.face.normal.y) > 0.6) { person.position.copy(hit.point); placing = false; $('#btnPerson').classList.remove('on'); ptDirty = true; renderer.shadowMap.needsUpdate = true; moved(); }
@@ -1004,7 +1062,7 @@ function groundAt(p, maxUp = 0.45) {
 function stepWalk(delta) {
   const p = walk.pos.clone().add(delta);
   for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, 0.24); p.x = c.x; p.z = c.z; }
-  if (PORTAL && !state.portal && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
+  if (PORTAL && PORTAL.anim.t < 0.6 && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
   const g = groundAt(p);
   if (g !== null && g <= p.y + 0.45) { p.y = g; walk.vy = 0; }
   walk.pos.copy(p);
@@ -1088,34 +1146,94 @@ function syncToggles() {
   G.n2.visible = !state.cut2; G.slab.visible = !state.cut2;
   G.furn.visible = state.furniture; G.labels.visible = state.labels;
   G.labels.children.forEach(o => { o.visible = state.labels && (!state.cut2 || o.userData.floor === 1); });
-  G.blinds.visible = state.blinds; curtains.forEach(c => { c.open.visible = !state.blinds; c.closed.visible = state.blinds; });
+  G.blinds.visible = true; for (const o of ANIM) if (o.kind === 'blind' || o.kind === 'curtain') setAnim(o, state.blinds);
+  G.doors2.visible = !state.cut2;
   renderer.shadowMap.enabled = state.shadows; sun.castShadow = state.shadows && sunAlt > 0;
   if (lastShadows !== state.shadows) { scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); lastShadows = state.shadows; }
   renderer.shadowMap.needsUpdate = true;
   // win group: hide 2.NP windows when cut
   G.win.children.forEach(m => { m.visible = !(state.cut2 && m.geometry.boundingBox?.min.y > C.FL2 - 0.1); });
-  if (PORTAL) PORTAL.leaf.position.set(0, 0, state.portal ? PORTAL.slide - 0.08 : 0);
-  const gate = G.gate.getObjectByName('gate'); gate.position.set(state.gate ? -0.09 : 0, 0, state.gate ? (gt => gt.z1 - gt.z0 + 0.05)(SITE.gate) : 0);
+  if (PORTAL) setAnim(PORTAL.anim, state.portal);
+  setAnim(GATE, state.gate);
   document.querySelectorAll('[data-t]').forEach(el => { el.checked = !!state[el.dataset.t]; });
   buildCollider(); ptDirty = true; moved();
 }
 // curtains (závěsy) at the panoramic portal O06 and O05
 const curtains = [];
 function curtain(x0, z0, x1, z1, y0, y1) {
-  const L = Math.hypot(x1 - x0, z1 - z0), nseg = Math.ceil(L / 0.05);
-  const mk = (width, offset) => {
-    const g = new THREE.PlaneGeometry(width, y1 - y0, Math.max(2, Math.ceil(width / 0.05)), 1);
+  // two halves anchored at the ends; drawing them = stretching from a 0.45 m bunch to half the width
+  const L = Math.hypot(x1 - x0, z1 - z0), half = L / 2, ang = Math.atan2(z1 - z0, x1 - x0);
+  const halves = [], meshes = [];
+  for (const [ax, az, rot] of [[x0, z0, 0], [x1, z1, Math.PI]]) {
+    const g = new THREE.PlaneGeometry(half, y1 - y0, Math.ceil(half / 0.03), 1);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 26) * 0.04);
-    g.rotateY(-Math.atan2(z1 - z0, x1 - x0)); const t = offset / L;
-    g.translate(x0 + (x1 - x0) * t, (y0 + y1) / 2, z0 + (z1 - z0) * t); return g;
-  };
-  const closed = addMesh(mk(L, L / 2), 'fabric', 'n1', { collide: false });
-  const open = addMesh(mergeGeometries([mk(0.45, 0.25), mk(0.45, L - 0.25)]), 'fabric', 'n1', { collide: false });
-  closed.userData.keep = open.userData.keep = true; closed.geometry.computeBoundingBox(); curtains.push({ open, closed });
+    g.translate(half / 2, (y0 + y1) / 2, 0);
+    const piv = new THREE.Group(); piv.position.set(ax, 0, az); piv.rotation.y = -ang + rot; G.curt.add(piv);
+    meshes.push(addMesh(g, 'fabric', piv, { collide: false })); halves.push(piv);
+  }
+  const k0 = 0.45 / half;
+  curtains.push(anim({ kind: 'curtain', meshes, speed: 0.7, apply: (t) => { for (const h of halves) { h.scale.set(k0 + (1 - k0) * t, 1, 1 + 0.6 * (1 - t)); } } }));
 }
 curtain(17.38, 1.12, 17.38, 8.2, 0.02, 2.75);
 curtain(14.75, 8.88, 16.6, 8.88, 0.02, 2.75);
+// akustický lamelový obklad (Petr 2026-12-02): severní a jižní stěna jídelny / obýváku od podlahy až k šikmině,
+// ořech jako v kuchyni na černé plsti; štít (východ) zůstává bílý. Lamela 27 mm, mezera 13 mm, hloubka 21 + 12 mm
+std('felt', { color: 0x151413, roughness: 1.0 });
+function lamellas(zFace, dir, xa, xb, holes) {
+  const sw = 0.027, gap = 0.013, dp = 0.021, bt = 0.012;
+  const top = roofIn(zFace + dir * (bt + dp)), slats = [], back = [];
+  const segs = (x0, x1) => {   // free vertical intervals at this column
+    let iv = [[0, top]];
+    for (const [hx0, hx1, hy0, hy1] of holes) if (x1 > hx0 && x0 < hx1) iv = iv.flatMap(([a, b]) => [[a, Math.min(b, hy0)], [Math.max(a, hy1), b]]).filter(([a, b]) => b - a > 0.01);
+    return iv;
+  };
+  for (let x = xa; x + sw <= xb; x += sw + gap) for (const [a, b] of segs(x, x + sw)) slats.push(boxGeo(sw, b - a, dp, x + sw / 2, (a + b) / 2, zFace + dir * (bt + dp / 2)));
+  const cuts = [xa, ...holes.flatMap(h => [h[0], h[1]]), xb].sort((p, q) => p - q);
+  for (let i = 0; i < cuts.length - 1; i++) { const x0 = cuts[i], x1 = cuts[i + 1]; if (x1 - x0 < 0.005) continue; for (const [a, b] of segs(x0 + 0.001, x1 - 0.001)) back.push(boxGeo(x1 - x0, b - a, bt, (x0 + x1) / 2, (a + b) / 2, zFace + dir * bt / 2)); }
+  addMesh(mergeGeometries(slats), 'walnut', 'n1');
+  addMesh(mergeGeometries(back), 'felt', 'n1', { collide: false });
+}
+{ const o5 = M.windows.find(o => o.id === 'O05');
+  lamellas(0.50, 1, 13.67, 17.55, []);
+  lamellas(8.82, -1, 13.67, 17.55, [[o5.c - o5.w / 2, o5.c + o5.w / 2, -1, o5.sill + o5.h]]); }
+// ... pokračuje po obou šikminách až k hřebeni (Petr: „až úplně nahoru“), kolem komína vynecháno
+function slopeLamellas(north, xa, xb, holes) {
+  const an = Math.atan(C.TAN), sw = 0.027, gap = 0.013, dp = 0.021, bt = 0.012;
+  const zw = north ? 0.50 + bt + dp : 8.82 - bt - dp;
+  const zA = north ? zw : C.ZR, zB = north ? C.ZR : zw;
+  const ny = -Math.cos(an), nz = (north ? 1 : -1) * Math.sin(an);
+  const slats = [], back = [];
+  const seg = (x, za, zb, w, off, depth, list) => {
+    const L = (zb - za) / Math.cos(an), g = new THREE.BoxGeometry(w, depth, L); g.rotateX(north ? -an : an);
+    const zm = (za + zb) / 2; g.translate(x, roofIn(zm) + ny * off, zm + nz * off); list.push(g);
+  };
+  const ivs = (x0, x1) => { let iv = [[zA, zB]]; for (const [hx0, hx1, hz0, hz1] of holes) if (x1 > hx0 && x0 < hx1) iv = iv.flatMap(([a, b]) => [[a, Math.min(b, hz0)], [Math.max(a, hz1), b]]).filter(([a, b]) => b - a > 0.01); return iv; };
+  for (let x = xa; x + sw <= xb; x += sw + gap) for (const [a, b] of ivs(x, x + sw)) seg(x + sw / 2, a, b, sw, bt + dp / 2, dp, slats);
+  const cuts = [xa, ...holes.flatMap(h => [h[0], h[1]]), xb].sort((p, q) => p - q);
+  for (let i = 0; i < cuts.length - 1; i++) { const x0 = cuts[i], x1 = cuts[i + 1]; if (x1 - x0 < 0.005) continue; for (const [a, b] of ivs(x0 + 0.001, x1 - 0.001)) seg((x0 + x1) / 2, a, b, x1 - x0, bt / 2, bt, back); }
+  addMesh(mergeGeometries(slats), 'walnut', 'roofin', { collide: false });
+  addMesh(mergeGeometries(back), 'felt', 'roofin', { collide: false });
+}
+{ const [chx, chz] = M.consts.chimney, r = 0.17;
+  slopeLamellas(true, 13.76, 17.55, [[chx - r, chx + r, chz - r, chz + r]]);
+  slopeLamellas(false, 13.76, 17.55, []); }
+// kleštiny 60/140 (D.3.3: u každé krokve á 915 mm, v obytné místnosti viditelné), výška podle Petra = horní hrana okna O12
+{ const o12 = M.windows.find(o => o.id === 'O12'), yk = o12.sill + o12.h, half = (C.RIDGE - C.ROOF_T - yk) / C.TAN + 0.06;
+  for (const pt of [911.0, 962.8, 1014.6, 1066.5]) addBox('walnut', 'roofin', 0.06, 0.14, 2 * half, (pt - 93.626) * 0.0176389, yk, C.ZR, 0, { collide: false }); }
 for (const m of G.win.children) m.geometry.computeBoundingBox();
+// blinds roll down from their head (exterior venetian blinds, VELUX awning, interior blackout)
+for (const bm of blindPanels) {
+  const pa = bm.geometry.attributes.position, orig = Float32Array.from(pa.array); let ymin = 1e9, ymax = -1e9;
+  for (let i = 0; i < pa.count; i++) { ymin = Math.min(ymin, orig[i * 3 + 1]); ymax = Math.max(ymax, orig[i * 3 + 1]); }
+  const mid = (ymin + ymax) / 2, hi = [0, 0, 0], lo = [0, 0, 0]; let nh = 0, nl = 0;
+  for (let i = 0; i < pa.count; i++) { const v = orig.subarray(i * 3, i * 3 + 3); if (v[1] > mid) { hi[0] += v[0]; hi[1] += v[1]; hi[2] += v[2]; nh++; } else { lo[0] += v[0]; lo[1] += v[1]; lo[2] += v[2]; nl++; } }
+  const dl = [0, 1, 2].map(k => hi[k] / nh - lo[k] / nl);
+  anim({ kind: 'blind', speed: 0.45, apply: (t) => {
+    for (let i = 0; i < pa.count; i++) { const low = orig[i * 3 + 1] <= mid; for (let k = 0; k < 3; k++) pa.array[i * 3 + k] = orig[i * 3 + k] + (low ? dl[k] * (1 - t) : 0); }
+    pa.needsUpdate = true; bm.geometry.computeBoundingSphere(); bm.visible = t > 0.01;
+  } });
+}
+
 
 // ---------------------------------------------------------------- photo mode (three-gpu-pathtracer) + auto exposure
 let pt = null, ptDirty = true, ptReset = true, ptLib = null, ptReady = false;
@@ -1209,6 +1327,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const anyKey = Object.values(keys).some(Boolean);
+  animTick(dt);
   if (state.mode === 'walk') { if (anyKey || walk.vy !== 0) walkTick(dt); } else if (anyKey) orbitTick(dt);
   const sinceMove = now - lastMove;
   const idle = sinceMove > 700;
@@ -1221,6 +1340,7 @@ function frame(now) {
   if (aeDone && aeMeasured) { const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06); targetE = Math.min(aeMeasured * key / 0.22, sunAlt < -0.05 ? 6 : 40); }
   const ek = indoorFactor() ? 0.28 : 0.85; envK += (ek - envK) * Math.min(1, dt * 4); scene.environmentIntensity = envK;
   if (Math.abs(targetE - exposure) > 0.005 || Math.abs(ek - envK) > 0.005) { exposure += (targetE - exposure) * Math.min(1, dt * 5); renderer.toneMappingExposure = exposure; needsRender = true; }
+  if (needsRender && state.mode === 'walk') updateHint(); else if (state.mode !== 'walk' && hintFor) updateHint();
   if (labelsDirty && sinceMove > 150) { labelOcclusion(); labelsDirty = false; needsRender = true; }
   if (state.photo && idle && pt) {
     if (ptDirty) { preparePT(); ptReset = true; }
@@ -1288,7 +1408,7 @@ let aeMeasured = 0;
   addBox('steel_black', F, 0.06, 0.03, 0.80, xw + 0.40, 0.575, tzc, 0, { collide: false });             // soundbar
 
   // L corner sofa: long part with its back to the north portal field, facing west to the TV; return along the north wall
-  const zN = 0.52, sx1 = 17.42, sd = 0.95, sz1 = 3.35, rx0 = 15.25, sh = 0.42, bk = 0.22, bh = 0.82;
+  const zN = 0.56, sx1 = 17.42, sd = 0.95, sz1 = 3.35, rx0 = 15.25, sh = 0.42, bk = 0.22, bh = 0.82;
   const sx0 = sx1 - sd;
   addBox('sofa', F, sd, sh - 0.10, sz1 - zN, sx1 - sd / 2, 0.06 + (sh - 0.10) / 2, (zN + sz1) / 2);                // long base
   addBox('sofa', F, sx0 - rx0, sh - 0.10, sd, (rx0 + sx0) / 2, 0.06 + (sh - 0.10) / 2, zN + sd / 2);              // return base
@@ -1311,7 +1431,7 @@ let aeMeasured = 0;
 }
 
 function mergeStatic() {
-  const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights', 'portal']);
+  const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights', 'portal', 'doors1', 'doors2', 'curt']);
   const keepNames = new Set(['terrain', 'roof|roof', 'pergolaRoof', 'stairs']);
   scene.updateMatrixWorld(true);
   let before = 0, after = 0;
@@ -1374,6 +1494,7 @@ window.__api = {
   walkAt: (x, z, lx, ly, lz, fy = 0) => { setMode('walk'); walk.pos.set(x, groundAt(new THREE.Vector3(x, fy + 0.3, z), 0.6) ?? fy, z); walk.yaw = Math.atan2(lx - x, lz - z); walk.pitch = Math.atan2(ly - walk.pos.y - 1.62, Math.hypot(lx - x, lz - z)); applyWalk(); moved(); },
   bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { orbit.theta += 0.02; applyOrbit(); renderer.render(scene, camera); } const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; let me = 0, li = 0; scene.traverse(o => { if (o.isMesh) me++; if (o.isLight) li++; }); return { msPerFrame: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes: me, lights: li, programs: renderer.info.programs.length }; },
   walkSim: (legs) => { setMode('walk'); for (const [tx, tz] of legs) { for (let i = 0; i < 400; i++) { const dx = tx - walk.pos.x, dz = tz - walk.pos.z, L = Math.hypot(dx, dz); if (L < 0.05) break; walk.yaw = Math.atan2(dx, dz); stepWalk(new THREE.Vector3(dx / L * 0.03, 0, dz / L * 0.03)); const g = groundAt(walk.pos, 0.45); if (g !== null && g < walk.pos.y) walk.pos.y = g; } } applyWalk(); moved(); return [+walk.pos.x.toFixed(2), +walk.pos.y.toFixed(2), +walk.pos.z.toFixed(2)]; },
+  pick: (x, y, z, dx, dy, dz) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()); r.far = 8; const out = []; scene.traverse(o => { if (o.isMesh && o.visible) for (const h of r.intersectObject(o, false)) out.push({ d: +h.distance.toFixed(2), m: Object.keys(MAT).find(k => MAT[k] === o.material) || o.material.type, g: o.parent && o.parent.name, n: o.name, y: +h.point.y.toFixed(2) }); }); return out.sort((a, b) => a.d - b.d).slice(0, 12); },
   ground: (x, y, z) => groundAt(new THREE.Vector3(x, y, z), 0.6),
   hits: (x, y, z) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0)); r.firstHitOnly = false; return r.intersectObject(collider, false).slice(0, 6).map(h => +h.point.y.toFixed(3)); },
   floorMeshes: () => colliders.filter(m => /concrete_polished/.test(m.name)).map(m => ({ n: m.name, v: m.geometry.attributes.position.count, vis: m.visible, par: m.parent.name })),
