@@ -185,8 +185,8 @@ body.ready #loading { display: none; }
 <script type="module">
 window.__CFG = {"mode":"exterior","startPreset":0};
 try {
-  window.__MODEL = await (await fetch('model.json?v=202612022121')).json();
-  await import('./app.js?v=202612022121');
+  window.__MODEL = await (await fetch('model.json?v=202612022159')).json();
+  await import('./app.js?v=202612022159');
 } catch (e) {
   console.error(e);
   document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;
