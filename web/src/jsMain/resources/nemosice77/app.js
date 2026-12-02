@@ -68,8 +68,19 @@ TEX.facade = canvasTex(512, 512, (g, w, h) => {
 TEX.plaster = canvasTex(256, 256, (g, w, h) => speckle(g, w, h, '#f1f0ec', 3000, 0.05, 1.5));
 TEX.concrete = canvasTex(1024, 1024, (g, w, h) => {
   g.fillStyle = '#9c9a96'; g.fillRect(0, 0, w, h);
-  blotches(g, w, h, 160, 30, 160, ['70,68,66', '190,188,184', '120,116,110'], 0.18);
-  speckle(g, w, h, 'rgba(0,0,0,0)', 14000, 0.12, 1.3);
+  // polished screed: soft low-contrast clouding plus fine aggregate, no blotchy spots
+  blotches(g, w, h, 90, 120, 340, ['92,90,87', '176,174,170', '128,125,120'], 0.06);
+  blotches(g, w, h, 260, 20, 70, ['110,108,104', '168,166,162'], 0.035);
+  speckle(g, w, h, 'rgba(0,0,0,0)', 60000, 0.07, 1.0);
+});
+// wool rug: dense loop pile with a slightly darker bound border (mapped 0..1 over the rug)
+TEX.rug = canvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#bdb4a7'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 5) { g.fillStyle = `rgba(70,60,50,${0.035 + rnd() * 0.03})`; g.fillRect(0, y + rnd() * 1.5, w, 1.6); }
+  speckle(g, w, h, 'rgba(0,0,0,0)', 160000, 0.16, 1.4);
+  blotches(g, w, h, 60, 40, 160, ['150,140,128', '210,204,196'], 0.06);
+  const b = 34; g.strokeStyle = 'rgba(80,70,60,0.28)'; g.lineWidth = b; g.strokeRect(b / 2, b / 2, w - b, h - b);
+  g.strokeStyle = 'rgba(255,250,240,0.18)'; g.lineWidth = 3; g.strokeRect(b + 8, b + 8, w - 2 * b - 16, h - 2 * b - 16);
 });
 TEX.micro = canvasTex(1024, 1024, (g, w, h) => {
   g.fillStyle = '#857a71'; g.fillRect(0, 0, w, h);
@@ -219,7 +230,7 @@ std('birch', { color: 0xd9cfbd, roughness: 0.9 });
 std('logend', { color: 0xb08a5a, roughness: 0.95 });
 std('charlog', { color: 0x2b1a10, roughness: 1.0, emissive: 0x5a1a04, emissiveIntensity: 0.6 });
 std('tv', { color: 0x0c0d0f, roughness: 0.25, metalness: 0.2 });
-std('rug', { color: 0x8c8478, roughness: 1.0 });
+std('rug', { color: 0xffffff, map: TEX.rug, roughness: 1.0 }); MAT.rug.userData.ownUV = true;
 std('pv', { color: 0x15202c, roughness: 0.15, metalness: 0.4 });
 std('blind', { color: 0xffffff, map: TEX.blind, roughness: 0.5, metalness: 0.4, uvScale: 1 });
 MAT.wiremesh = new THREE.MeshStandardMaterial({ map: TEX.mesh, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.8 });
@@ -256,7 +267,7 @@ function worldUV(geo, scale = 1) {
 function finalizeGeo(geo, mat) {
   if (geo.index) geo = geo.toNonIndexed();
   geo.computeVertexNormals();
-  if (mat && mat.map) worldUV(geo, mat.userData.uvScale || 1);
+  if (mat && mat.map && !mat.userData.ownUV) worldUV(geo, mat.userData.uvScale || 1);
   return geo;
 }
 
@@ -524,7 +535,23 @@ function railing(a, b, y0, h = 1.0, grp = 'n2') {
   const g = quadGeo([a[0], y0 + 0.05, a[1]], [b[0], y0 + 0.05, b[1]], [b[0], y0 + h - 0.05, b[1]], [a[0], y0 + h - 0.05, a[1]]);
   const m = addMesh(g, MAT.railmesh, grp, { cast: true }); return m;
 }
-railing([13.63, 0.66], [13.63, 5.24], C.FL2);
+// gallery 2.05 → void: the wall plane continues above a lintel at the O18 head (FL2 + 2.15, Petr), the gallery sits recessed below it.
+// Near the eave the roof itself is lower than the lintel, so the wall only exists where the roof rises above it.
+{
+  const xF = 13.65, t = 0.125, yL = C.FL2 + 2.15, zE = 5.22, zS = (yL - roofIn(0)) / (roofIn(C.ZR) - roofIn(0)) * C.ZR;   // roofIn is linear up to the ridge
+  const sh = new THREE.Shape(); sh.moveTo(zS, yL); sh.lineTo(zE, yL); sh.lineTo(zE, roofIn(zE) + 0.03); sh.lineTo(C.ZR, roofIn(C.ZR) + 0.03); sh.lineTo(zS, yL + 0.001);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(xF, 0, 0);
+  addMesh(g, 'plaster', 'n2');
+}
+// railing inside the gallery opening, from the 2.09 partition (z 5.22) to where the 1 m rail meets the sloped ceiling;
+// below that the mesh continues as a wedge under the roof down to the eave
+{
+  const x = 13.59, zTop = C.ZR - (roofIn(C.ZR) - (C.FL2 + 1.02)) / ((roofIn(C.ZR) - roofIn(0)) / C.ZR), zLow = 0.35;
+  railing([x, zTop], [x, 5.19], C.FL2);
+  addMesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, C.FL2 + 0.05, zLow), new THREE.Vector3(x, C.FL2 + 0.05, zTop), new THREE.Vector3(x, C.FL2 + 0.96, zTop),
+    new THREE.Vector3(x, C.FL2 + 0.05, zLow), new THREE.Vector3(x, C.FL2 + 0.96, zTop), new THREE.Vector3(x, Math.max(C.FL2 + 0.06, roofIn(zLow) - 0.02), zLow)]), MAT.railmesh, 'n2', { cast: true });
+  beam('steel_black', 'n2', [x, zLow], [x, zTop], 0.04, C.FL2, C.FL2 + 0.04);
+}
 railing([7.07, 3.94], [8.02, 3.94], C.FL2);
 // stair inner guard (between flights)
 // sloped guard in the gap between the flights, along the upper flight only (the landing stays free to walk across)
@@ -1311,15 +1338,16 @@ const PT_TARGET = () => R ? R.spp : 128;
 let ptExposure = 0, ptMeasuredAt = 0, slowFrames = 0, ptFences = [], ptShown = -1;
 function showPT() {
   if (!DN.ready) dnPrepare();
-  const spp = Math.max(1, pt.samples), W = DN.a.width, H = DN.a.height, px = DN.px;
+  const W = DN.a.width, H = DN.a.height, px = DN.px;
   px.set(1 / W, 1 / H);
-  DN.demod.uniforms.tPT.value = pt.target.texture; DN.demod.uniforms.clampL.value = 40 / Math.max(0.05, renderer.toneMappingExposure);
-  dnPass(DN.demod, DN.a);
-  // à-trous wavelet filter guided by the raster normal/depth: smooths the indirect light over flat surfaces, stops at edges.
-  // luminance edge-stopping is loose at few samples (noise looks like edges) and tightens as the image converges
-  const it = W * H > 3e6 ? 6 : 5, sL = THREE.MathUtils.clamp(8 / Math.sqrt(spp), 0.3, 2.0);
+  DN.demod.uniforms.tPT.value = pt.target.texture; DN.demod.uniforms.clampL.value = 12 / Math.max(0.05, renderer.toneMappingExposure);
+  dnPass(DN.demod, DN.b);
+  DN.vari.uniforms.tIrr.value = DN.b.texture; dnPass(DN.vari, DN.a);
+  // à-trous wavelet filter (SVGF-style, spatial only): normal/depth stop it at edges, and the local noise estimate decides how much
+  // light detail survives, so it smooths hard at few samples and backs off by itself as the image converges
+  const it = W * H > 3e6 ? 6 : 5; DN.atrous.uniforms.sL.value = THREE.MathUtils.clamp(3 / Math.sqrt(Math.max(1, pt.samples)), 0.1, 1.2);
   let src = DN.a, dst = DN.b;
-  for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; u.sL.value = sL; dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
+  for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
   DN.final.uniforms.tIrr.value = src.texture;
   dnPass(DN.final, null);
 }
@@ -1336,26 +1364,41 @@ function dnPass(mat, target) { dnMesh.material = mat; renderer.setRenderTarget(t
     fragmentShader: '#ifdef ALPHA\nuniform sampler2D map; uniform float cut;\n#endif\nvarying vec3 vP; varying vec2 vUv; void main(){\n#ifdef ALPHA\nif (texture2D(map, vUv).a < cut) discard;\n#endif\nvec3 n = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(n, vP) > 0.) n = -n; gl_FragColor = vec4(n, -vP.z); }' });
   DN.ndA = new Map();
   DN.demod = q({ tPT: { value: null }, tAlb: { value: null }, clampL: { value: 10 } },
-    'uniform sampler2D tPT, tAlb; uniform float clampL; varying vec2 vUv; void main(){ vec3 c = texture2D(tPT, vUv).rgb; float L = dot(c, vec3(.2126,.7152,.0722)); if (L > clampL) c *= clampL / L; gl_FragColor = vec4(c / max(texture2D(tAlb, vUv).rgb, vec3(0.03)), 1.); }');
-  DN.atrous = q({ tIrr: { value: null }, tND: { value: null }, px: { value: DN.px }, stepW: { value: 1 }, sL: { value: 1 } }, `
+    'uniform sampler2D tPT, tAlb; uniform float clampL; varying vec2 vUv; void main(){ vec3 c = texture2D(tPT, vUv).rgb; float L = dot(c, vec3(.2126,.7152,.0722)); if (L > clampL) c *= clampL / L; vec3 d = c / max(texture2D(tAlb, vUv).rgb, vec3(0.03)); gl_FragColor = vec4(d, dot(d, vec3(.2126,.7152,.0722))); }');
+  // per-pixel noise estimate: luminance variance over a geometry-aware 5×5 neighbourhood (alpha out = variance)
+  DN.vari = q({ tIrr: { value: null }, tND: { value: null }, px: { value: DN.px } }, `
+    uniform sampler2D tIrr, tND; uniform vec2 px; varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tIrr, vUv); vec4 nd = texture2D(tND, vUv);
+      if (nd.a <= 0.) { gl_FragColor = vec4(c.rgb, 0.); return; }
+      float m1 = 0., m2 = 0., ws = 0.;
+      for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+        vec2 uv = vUv + vec2(float(i), float(j)) * px; vec4 qn = texture2D(tND, uv); if (qn.a <= 0.) continue;
+        float w = pow(max(0., dot(nd.xyz, qn.xyz)), 32.) * exp(-abs(qn.a - nd.a) / (0.02 * nd.a + 0.002));
+        float l = texture2D(tIrr, uv).a; m1 += l * w; m2 += l * l * w; ws += w;
+      }
+      m1 /= ws; m2 /= ws; gl_FragColor = vec4(c.rgb, max(0., m2 - m1 * m1));
+    }`);
+  DN.atrous = q({ tIrr: { value: null }, tND: { value: null }, px: { value: DN.px }, stepW: { value: 1 }, sL: { value: 0.5 } }, `
     uniform sampler2D tIrr, tND; uniform vec2 px; uniform float stepW, sL; varying vec2 vUv;
     float lum(vec3 c) { return dot(c, vec3(.2126,.7152,.0722)); }
     void main() {
       vec4 c = texture2D(tIrr, vUv); vec4 nd = texture2D(tND, vUv);
       if (nd.a <= 0.) { gl_FragColor = c; return; }
       vec2 g = 0.5 * vec2(texture2D(tND, vUv + vec2(px.x, 0.)).a - texture2D(tND, vUv - vec2(px.x, 0.)).a, texture2D(tND, vUv + vec2(0., px.y)).a - texture2D(tND, vUv - vec2(0., px.y)).a);
-      float lc = lum(c.rgb); vec3 sum = vec3(0.); float ws = 0.;
+      float lc = lum(c.rgb), sig = max(4. * sqrt(c.a), sL * lc) + 1e-5;   // noise-driven, with a floor that relaxes at few samples
+      vec3 sum = vec3(0.); float vs = 0., ws = 0.;
       for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
         vec2 o = vec2(float(i), float(j)) * stepW; vec2 uv = vUv + o * px;
         vec4 qn = texture2D(tND, uv); if (qn.a <= 0.) continue;
-        vec3 q = texture2D(tIrr, uv).rgb;
+        vec4 q = texture2D(tIrr, uv);
         float k = (i == 0 ? 0.375 : abs(i) == 1 ? 0.25 : 0.0625) * (j == 0 ? 0.375 : abs(j) == 1 ? 0.25 : 0.0625);
-        float wn = pow(max(0., dot(nd.xyz, qn.xyz)), 64.);
+        float wn = pow(max(0., dot(nd.xyz, qn.xyz)), 128.);
         float wz = exp(-abs(qn.a - nd.a - dot(g, o)) / (abs(dot(g, o)) * 0.5 + 0.004 * nd.a + 0.002));
-        float lq = lum(q); float wl = exp(-abs(lq - lc) / (sL * (lq + lc) + 1e-4));
-        float w = k * wn * wz * wl; sum += q * w; ws += w;
+        float wl = exp(-abs(lum(q.rgb) - lc) / sig);
+        float w = k * wn * wz * wl; sum += q.rgb * w; vs += w * w * q.a; ws += w;
       }
-      gl_FragColor = vec4(ws > 1e-6 ? sum / ws : c.rgb, 1.);
+      gl_FragColor = ws > 1e-6 ? vec4(sum / ws, vs / (ws * ws)) : c;
     }`);
   DN.final = q({ tIrr: { value: null }, tAlb: { value: null }, tND: { value: null }, tPT: { value: null } },
     `uniform sampler2D tIrr, tAlb, tND, tPT; varying vec2 vUv;
@@ -1390,7 +1433,7 @@ function dnPrepare() {
   renderer.setRenderTarget(DN.alb); renderer.clear(); renderer.render(scene, camera);
   for (const [o, m] of swapped) o.material = m;
   renderer.setRenderTarget(null); scene.background = bg; scene.fog = fog; renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sh;
-  DN.demod.uniforms.tAlb.value = DN.alb.texture; DN.atrous.uniforms.tND.value = DN.nd.texture;
+  DN.demod.uniforms.tAlb.value = DN.alb.texture; DN.atrous.uniforms.tND.value = DN.nd.texture; DN.vari.uniforms.tND.value = DN.nd.texture;
   Object.assign(DN.final.uniforms, { tAlb: { value: DN.alb.texture }, tND: { value: DN.nd.texture }, tPT: { value: pt.target.texture } });
   DN.final.uniformsNeedUpdate = true; DN.ready = true;
 }
@@ -1603,7 +1646,16 @@ let aeMeasured = 0;
   // round coffee table + rug
   { const g = new THREE.CylinderGeometry(0.42, 0.42, 0.03, 40); g.translate(15.55, 0.40, 2.15); addMesh(g, 'walnut', F);
     const l = new THREE.CylinderGeometry(0.05, 0.08, 0.37, 16); l.translate(15.55, 0.20, 2.15); addMesh(l, 'steel_black', F); }
-  addBox('rug', F, 2.0, 0.01, 2.2, 15.7, 0.006, 2.05, 0, { collide: false });
+  // rug 2.0 × 2.2 m, 12 mm pile with rounded corners and a soft rolled edge
+  { const W = 2.0, D = 2.2, r = 0.05, cx = 15.7, cz = 2.05, sh = new THREE.Shape(), w2 = W / 2 - 0.006, d2 = D / 2 - 0.006;
+    sh.moveTo(-w2 + r, -d2); sh.lineTo(w2 - r, -d2); sh.quadraticCurveTo(w2, -d2, w2, -d2 + r); sh.lineTo(w2, d2 - r); sh.quadraticCurveTo(w2, d2, w2 - r, d2);
+    sh.lineTo(-w2 + r, d2); sh.quadraticCurveTo(-w2, d2, -w2, d2 - r); sh.lineTo(-w2, -d2 + r); sh.quadraticCurveTo(-w2, -d2, -w2 + r, -d2);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.002, bevelEnabled: true, bevelThickness: 0.005, bevelSize: 0.006, bevelSegments: 4, curveSegments: 6 });
+    g.rotateX(-Math.PI / 2); g.translate(cx, 0.0055, cz);
+    const P = g.attributes.position, uv = new Float32Array(P.count * 2);
+    for (let i = 0; i < P.count; i++) { uv[2 * i] = (P.getX(i) - cx + W / 2) / W; uv[2 * i + 1] = (P.getZ(i) - cz + D / 2) / D; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.deleteAttribute('normal');
+    addMesh(g, 'rug', F, { collide: false, cast: false }); }
 }
 
 function mergeStatic() {
