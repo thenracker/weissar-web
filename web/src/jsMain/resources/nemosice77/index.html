@@ -95,6 +95,9 @@ body.ready #loading { display: none; }
     <span class="cap">Pohled</span>
     <select id="preset" aria-label="Předvolený pohled"></select>
     <div class="seg"><button data-mode="orbit" class="on">Kolem domu</button><button data-mode="walk">Chůze</button></div>
+    <select id="lens" aria-label="Ohnisko (úhel záběru)">
+      <option value="50">Ohnisko 50 mm · úzký, jako oko</option><option value="30">Ohnisko 30 mm</option><option value="20">Ohnisko 20 mm · širší</option><option value="15">Ohnisko 15 mm · nejširší</option>
+    </select>
   </div>
 
   <div class="sec">
@@ -132,7 +135,7 @@ body.ready #loading { display: none; }
   </div>
 
   <div class="sec">
-    <div class="row"><button id="btnPerson">Přemístit postavu 180 cm</button><button id="helpBtn">Ovládání</button></div>
+    <div class="row"><button id="helpBtn">Ovládání</button></div>
   </div>
 </aside>
 
@@ -145,7 +148,7 @@ body.ready #loading { display: none; }
     <li>Kolem domu: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> otáčení, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> posun, <kbd>Q</kbd>/<kbd>E</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
     <li>Chůze: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nebo šipky, <kbd>Shift</kbd> běh, tažením se rozhlížíš. Zdi, nábytek i schody mají kolize.</li>
     <li>Dveře jsou zavřené. Zamiř na dveře, portál, bránu nebo závěs a stiskni <kbd>Mezerník</kbd> (nebo <kbd>E</kbd>). Kolem domu stačí na ně kliknout.</li>
-    <li><kbd>F</kbd> přepne chůzi, <kbd>P</kbd> foto režim, <kbd>Alt</kbd> + klik přemístí postavu</li>
+    <li><kbd>F</kbd> přepne chůzi, <kbd>P</kbd> foto režim</li>
   </ul>
 </div>
 <div id="status">±0,000 = 225,15 m n. m. · hřeben +7,947 · sklon 39°</div>
@@ -160,7 +163,7 @@ body.ready #loading { display: none; }
 } }
 </script>
 <script type="module">
-window.__CFG = {"mode":"exterior","startPreset":1};
+window.__CFG = {"mode":"exterior","startPreset":0};
 try {
   window.__MODEL = await (await fetch('model.json')).json();
   await import('./app.js');
