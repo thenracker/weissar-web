@@ -13,7 +13,7 @@ const C = M.consts;
 const $ = (s) => document.querySelector(s);
 const state = {
   mode: 'orbit', roof: true, furniture: CFG.mode === 'interior', labels: CFG.mode === 'interior', shadows: true,
-  blinds: false, gate: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
+  blinds: false, gate: false, portal: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
 };
 
 // ---------------------------------------------------------------- renderer
@@ -184,6 +184,7 @@ std('flashing', { color: 0x34373b, roughness: 0.45, metalness: 0.6 });
 std('roof', { color: 0xffffff, map: TEX.roof, roughness: 0.42, metalness: 0.55, uvScale: 0.5 });
 std('frame', { color: 0x383e42, roughness: 0.4, metalness: 0.5 });
 std('steel_black', { color: 0x1f2022, roughness: 0.5, metalness: 0.7 });
+std('chimney_black', { color: 0x161718, roughness: 0.75, metalness: 0.15 });
 std('steel_grey', { color: 0x3d4146, roughness: 0.45, metalness: 0.6 });
 std('alu_dark', { color: 0x44484d, roughness: 0.35, metalness: 0.7 });
 std('wood_dark', { color: 0x46433f, map: TEX.lath, roughness: 0.8, uvScale: 1 });
@@ -212,6 +213,14 @@ std('brick', { color: 0x9b5a40, roughness: 0.9 });
 std('person', { color: 0x9aa3ad, roughness: 0.6 });
 std('fabric', { color: 0xd8d2c6, roughness: 1.0 });
 std('fabric_dark', { color: 0x3a3c40, roughness: 1.0 });
+std('sofa', { color: 0x9a948b, roughness: 1.0 });
+std('sofa_cushion', { color: 0xa9a399, roughness: 1.0 });
+std('stove', { color: 0x2a2b2d, roughness: 0.7, metalness: 0.25 });
+std('birch', { color: 0xd9cfbd, roughness: 0.9 });
+std('logend', { color: 0xb08a5a, roughness: 0.95 });
+std('charlog', { color: 0x2b1a10, roughness: 1.0, emissive: 0x5a1a04, emissiveIntensity: 0.6 });
+std('tv', { color: 0x0c0d0f, roughness: 0.25, metalness: 0.2 });
+std('rug', { color: 0x8c8478, roughness: 1.0 });
 std('pv', { color: 0x15202c, roughness: 0.15, metalness: 0.4 });
 std('blind', { color: 0xffffff, map: TEX.blind, roughness: 0.5, metalness: 0.4, uvScale: 1 });
 MAT.wiremesh = new THREE.MeshStandardMaterial({ map: TEX.mesh, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.8 });
@@ -248,7 +257,7 @@ function finalizeGeo(geo, mat) {
 
 // ---------------------------------------------------------------- groups
 const G = {};
-for (const k of ['n1', 'n2', 'slab', 'roof', 'roofin', 'win', 'site', 'neigh', 'furn', 'blinds', 'lights', 'outdoor', 'labels', 'trees', 'gate']) { G[k] = new THREE.Group(); G[k].name = k; scene.add(G[k]); }
+for (const k of ['n1', 'n2', 'slab', 'roof', 'roofin', 'win', 'site', 'neigh', 'furn', 'blinds', 'lights', 'outdoor', 'labels', 'trees', 'gate', 'portal']) { G[k] = new THREE.Group(); G[k].name = k; scene.add(G[k]); }
 const colliders = [];   // meshes used for walking collision
 function addMesh(geo, matName, group, opts = {}) {
   const mat = typeof matName === 'string' ? MAT[matName] : matName;
@@ -282,11 +291,19 @@ for (const e of M.extra) {
   const g = e.t === 'box' ? new THREE.BoxGeometry(...e.s) : new THREE.CylinderGeometry(e.rad, e.rad, e.h, 24);
   if (e.r) g.rotateY(e.r); g.translate(...e.p);
   const grp = (e.p[1] > 3.5 || e.n === 'Komín' || e.p[2] < -0.1 || e.p[2] > 9.4) ? 'roof' : 'n1';
-  addMesh(g, e.m, e.n === 'Krbová kamna' ? 'furn' : grp);
+  if (e.n === 'Komín') {   // matte black flue; below the 2.NP floor it belongs to the 1.NP (stays when roof / upper floor is hidden)
+    const yb = 1.11, yt = e.p[1] + e.h / 2, ys = C.FL2 - 0.01;   // flue starts on the stove top plate
+    const lo = new THREE.CylinderGeometry(e.rad, e.rad, ys - yb, 24).translate(e.p[0], (yb + ys) / 2, e.p[2]);
+    const hi = new THREE.CylinderGeometry(e.rad, e.rad, yt - ys, 24).translate(e.p[0], (ys + yt) / 2, e.p[2]);
+    addMesh(lo, 'chimney_black', 'n1'); addMesh(hi, 'chimney_black', 'n2'); continue;
+  }
+  if (e.n === 'Krbová kamna') continue;   // modelled in detail with the living-room furniture
+  addMesh(g, e.m, grp);
 }
 
 // ---------------------------------------------------------------- windows
 const windowMeshes = [];
+let PORTAL = null;
 const blindPanels = [];
 function quadGeo(p0, p1, p2, p3) {
   const g = new THREE.BufferGeometry();
@@ -320,6 +337,21 @@ function addWindow(o) {
     return;
   }
   addMesh(mergeGeometries(frame), 'frame', grp);
+  if (o.kind === 'slide') {
+    // HS portal: outer fields fixed, middle field is a lift-and-slide leaf (button "Otevřít portál") sliding behind the south field
+    const a = -w / 2 + w / 3, b = w / 2 - w / 3;
+    for (const [sa, sb] of [[-w / 2 + fw, a - 0.03], [b + 0.03, w / 2 - fw]]) windowMeshes.push(addMesh(quadGeo(P(sa, y0 + fw, dep / 2), P(sb, y0 + fw, dep / 2), P(sb, y1 - fw, dep / 2), P(sa, y1 - fw, dep / 2)), 'glass', 'win', { cast: false }));
+    const lf = []; const lseg = (sa, sb, ya, yb) => { const ca = P((sa + sb) / 2, (ya + yb) / 2, dep / 2 + 0.07); lf.push(boxGeo(0.06, yb - ya, sb - sa, ca[0], ca[1], ca[2])); };
+    const la = a + 0.03, lb = b - 0.03, lw = 0.07;
+    lseg(la, lb, y0 + fw, y0 + fw + lw); lseg(la, lb, y1 - fw - lw, y1 - fw); lseg(la, la + lw, y0 + fw, y1 - fw); lseg(lb - lw, lb, y0 + fw, y1 - fw);
+    lseg(lb - lw - 0.02, lb - lw, 0.95, 1.25);   // pull handle
+    const leaf = new THREE.Group(); leaf.name = 'portalLeaf'; G.portal.add(leaf);
+    addMesh(mergeGeometries(lf), 'frame', leaf, { collide: false });
+    const lg = addMesh(quadGeo(P(la + lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y1 - fw - lw, dep / 2 + 0.07), P(la + lw, y1 - fw - lw, dep / 2 + 0.07)), 'glass', leaf, { cast: false, collide: false });
+    windowMeshes.push(lg);
+    PORTAL = { leaf, slide: lb - la, z0: o.c + la, z1: o.c + lb, x0: o.face - 0.75, x1: o.face + 0.25 };
+    return;
+  }
   const glass = quadGeo(P(-w / 2 + fw, y0 + fw, dep / 2), P(w / 2 - fw, y0 + fw, dep / 2), P(w / 2 - fw, y1 - fw, dep / 2), P(-w / 2 + fw, y1 - fw, dep / 2));
   const gm = addMesh(glass, 'glass', 'win', { cast: false }); windowMeshes.push(gm);
   // exterior sill flashing + interior board + šambrána (100 mm surround)
@@ -434,7 +466,12 @@ function railing(a, b, y0, h = 1.0, grp = 'n2') {
 railing([13.59, 0.66], [13.59, 5.24], C.FL2);
 railing([7.07, 3.94], [8.02, 3.94], C.FL2);
 // stair inner guard (between flights)
-railing([7.00, 0.95], [7.00, 3.94], C.FL2 - 1.0, 1.0, 'n1');
+// sloped guard in the gap between the flights, along the upper flight only (the landing stays free to walk across)
+{ const S = M.stair, L = S.landing, x = 7.02, h = 0.95, za = L.z1 + 0.02, zb = S.left.z_start + S.left.n * S.tread, ya = L.y, yb = C.FL2;
+  const len = Math.hypot(zb - za, yb - ya), ang = Math.atan2(yb - ya, zb - za);
+  const top = new THREE.BoxGeometry(0.04, 0.04, len); top.rotateX(-ang); top.translate(x, (ya + yb) / 2 + h - 0.02, (za + zb) / 2); addMesh(top, 'steel_black', 'n1');
+  for (const t of [0, 0.5, 1]) addBox('steel_black', 'n1', 0.04, h, 0.04, x, ya + (yb - ya) * t + h / 2, za + (zb - za) * t, 0, {});
+  addMesh(quadGeo([x, ya + 0.05, za], [x, yb + 0.05, zb], [x, yb + h - 0.05, zb], [x, ya + h - 0.05, za]), MAT.railmesh, 'n1', { cast: true }); }
 
 // ---------------------------------------------------------------- terrace, pergola, carport
 {
@@ -554,8 +591,9 @@ function terrainH(x, z) {
     if (z > bk.z1 && z < gt.z0) continue;   // elektroměrový pilíř
     laths.push(boxGeo(0.04, 1.45, 0.06, x, 0.775 + terrainH(x, z) + 0.06, z));
   }
-  for (const y of [0.35, 1.25]) { laths.push(boxGeo(0.07, 0.05, zB - zA, x + 0.055, y, (zA + zB) / 2)); }
-  for (let z = zA; z <= zB; z += 2.5) gp.push(boxGeo(0.05, 1.5, 0.05, x + 0.1, 0.75, z));
+  // rails only on the fixed fence fields (not across the gate opening); the gate slides south behind the field toward the boundary
+  for (const y of [0.35, 1.25]) for (const [za, zb] of [[zA, gt.z0], [gt.z1, zB]]) laths.push(boxGeo(0.07, 0.05, zb - za, x + 0.055, y, (za + zb) / 2));
+  for (const z of [zA, bk.z0, bk.z1, gt.z0, gt.z1, (gt.z1 + zB) / 2, zB]) gp.push(boxGeo(0.05, 1.5, 0.05, x + 0.1, 0.75, z));
   addMesh(mergeGeometries(laths), 'lath', 'site'); addMesh(mergeGeometries(gp), 'steel_grey', 'site');
   const gate = addMesh(mergeGeometries([...gateL, boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 0.12, (gt.z0 + gt.z1) / 2), boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 1.45, (gt.z0 + gt.z1) / 2)]), 'lath', 'gate'); gate.name = 'gate';
   // elektroměrový pilíř (cihla) at the fence
@@ -578,6 +616,13 @@ TEX.leaves = canvasTex(256, 256, (g, w, h) => {
     g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(0, 0, L, L * 0.42, 0, 0, 7); g.fill();
     g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke(); g.restore();
   }
+});
+
+TEX.fire = canvasTex(128, 128, (g, w, h) => {
+  const gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#ffcf6a'); gr.addColorStop(0.35, '#ff8a1e'); gr.addColorStop(0.75, '#a8320a'); gr.addColorStop(1, '#2a0b02');
+  g.fillStyle = '#1a0702'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) { const x = 10 + i * 13 + rnd() * 6, hh = h * (0.45 + rnd() * 0.45); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 9, h); g.quadraticCurveTo(x - 6 + rnd() * 6, h - hh * 0.6, x + rnd() * 4 - 2, h - hh); g.quadraticCurveTo(x + 6, h - hh * 0.5, x + 9, h); g.fill(); }
+  g.fillStyle = '#3a1a0c'; g.fillRect(0, h - 14, w, 14);
 });
 const leafMats = [];
 const LEAF = {};
@@ -666,13 +711,19 @@ function roundedBoxGeo(w, h, d, r, roundSide = 1) {
   tallX(xB0, xB0 + 0.6); tallX(xB0 + 0.6, xB0 + 1.2);                                              // tall units (oven-free pantry)
   addBox('backsplash', F, 0.025, 0.56, zc0 - zF, xw + 0.012, 1.19, (zF + zc0) / 2);
   addBox('backsplash', F, xw - (xB0 + 1.2), 0.56, 0.025, (xB0 + 1.2 + xw) / 2, 1.19, zc0 + 0.012);
-  { // walnut upper box over the sink run, rounded top corner toward the free corner (render)
-    const sh = new THREE.Shape(); const H = 0.93, Wd = zW - zF, R = 0.24;
-    sh.moveTo(0, 0); sh.lineTo(Wd, 0); sh.lineTo(Wd, H - R); sh.absarc(Wd - R, H - R, R, 0, Math.PI / 2, false); sh.lineTo(0, H); sh.lineTo(0, 0);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.40, bevelEnabled: false, curveSegments: 18 });
-    g.rotateY(-Math.PI / 2); g.translate(xw + 0.40, 1.47, zF);
-    addMesh(g, 'walnut', F);
-    addBox('walnut', F, 0.36, 0.02, 0.30, xw + 0.19, 1.62, zW - 0.17, 0, { collide: false });     // open niche shelf
+  { // walnut upper box wrapping the outer corner of the bathroom block (render): leg A over the sink run, quarter-round
+    // around the corner (plan), leg B over the coffee counter; open niche at the end next to the tall units
+    const D = 0.40, y0 = 1.47, yN = 1.83, yT = 2.40, xe = xB0 + 1.2, xn = xe + 0.30;
+    const L = (xEnd) => { const sh = new THREE.Shape();
+      sh.moveTo(xw, zF); sh.lineTo(xw + D, zF); sh.lineTo(xw + D, zc0); sh.absarc(xw, zc0, D, 0, Math.PI / 2, false);
+      sh.lineTo(xEnd, zc0 + D); sh.lineTo(xEnd, zc0); sh.lineTo(xw, zc0); sh.lineTo(xw, zF); return sh; };
+    const slab = (sh, ya, yb) => { const g = new THREE.ExtrudeGeometry(sh, { depth: yb - ya, bevelEnabled: false, curveSegments: 20 }); g.rotateX(Math.PI / 2); g.translate(0, yb, 0); addMesh(g, 'walnut', F); };
+    slab(L(xe), yN, yT); slab(L(xn), y0, yN);
+    addBox('walnut', F, xn - xe, 0.02, D, (xe + xn) / 2, y0 + 0.01, zc0 + D / 2, 0, { collide: false });          // niche bottom
+    addBox('walnut', F, xn - xe, 0.018, D - 0.02, (xe + xn) / 2, (y0 + yN) / 2, zc0 + D / 2 - 0.01, 0, { collide: false }); // niche shelf
+    addBox('walnut', F, 0.018, yN - y0, D, xn - 0.009, (y0 + yN) / 2, zc0 + D / 2, 0, { collide: false });
+    // shadow gap lines between door fronts
+    addBox('steel_black', F, 0.004, 0.006, zc0 - zF, xw + D + 0.002, yN, (zF + zc0) / 2, 0, { collide: false });
   }
   addBox('steel_black', F, 0.42, 0.03, 0.46, xw + 0.31, 0.90, zF + 0.45);                         // sink
   addBox('chrome_black', F, 0.025, 0.28, 0.025, xw + 0.06, 1.05, zF + 0.45);
@@ -953,6 +1004,7 @@ function groundAt(p, maxUp = 0.45) {
 function stepWalk(delta) {
   const p = walk.pos.clone().add(delta);
   for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, 0.24); p.x = c.x; p.z = c.z; }
+  if (PORTAL && !state.portal && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
   const g = groundAt(p);
   if (g !== null && g <= p.y + 0.45) { p.y = g; walk.vy = 0; }
   walk.pos.copy(p);
@@ -1042,7 +1094,8 @@ function syncToggles() {
   renderer.shadowMap.needsUpdate = true;
   // win group: hide 2.NP windows when cut
   G.win.children.forEach(m => { m.visible = !(state.cut2 && m.geometry.boundingBox?.min.y > C.FL2 - 0.1); });
-  const gate = G.gate.getObjectByName('gate'); gate.position.z = state.gate ? -3.1 : 0;
+  if (PORTAL) PORTAL.leaf.position.set(0, 0, state.portal ? PORTAL.slide - 0.08 : 0);
+  const gate = G.gate.getObjectByName('gate'); gate.position.set(state.gate ? -0.09 : 0, 0, state.gate ? (gt => gt.z1 - gt.z0 + 0.05)(SITE.gate) : 0);
   document.querySelectorAll('[data-t]').forEach(el => { el.checked = !!state[el.dataset.t]; });
   buildCollider(); ptDirty = true; moved();
 }
@@ -1186,8 +1239,79 @@ function frame(now) {
 let aeMeasured = 0;
 
 // ---------------------------------------------------------------- merge static meshes (draw calls: hundreds -> tens)
+
+// ---------------------------------------------------------------- living room 1.09 (Petr 2026-12-02)
+// stove (Petr's photo: glass box firebox with glazed sides on a log-store base) at the chimney on the west wall,
+// wall-hung TV cabinet + 60" TV to its right (north), L-shaped corner sofa facing the TV in front of the north portal field
+{
+  const F = 'furn', [cx, cz] = M.consts.chimney, xw = 13.665;          // inner face of the west wall (D.1.9)
+  const W = 0.62, D = 0.45, x0 = xw + 0.02, x1 = x0 + D, z0 = cz - W / 2, z1 = cz + W / 2, xc = (x0 + x1) / 2;
+  const t = 0.02, yB = 0.52, yF = 1.08;
+  // log store base: open front (east)
+  addBox('stove', F, D, t, W, xc, t / 2 + 0.03, cz); addBox('stove', F, D, t, W, xc, yB - t / 2, cz);
+  addBox('stove', F, D, yB - 0.03, t, xc, (yB + 0.03) / 2, z0 + t / 2); addBox('stove', F, D, yB - 0.03, t, xc, (yB + 0.03) / 2, z1 - t / 2);
+  addBox('stove', F, t, yB - 0.03, W, x0 + t / 2, (yB + 0.03) / 2, cz);
+  addBox('stove', F, D - 0.04, 0.03, W - 0.02, xc - 0.02, 0.015, cz, 0, { collide: false });   // plinth
+  { // stacked birch logs
+    const logs = [];
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 5 - (r % 2); k++) {
+      const rad = 0.045 + rnd() * 0.01, zz = z0 + 0.07 + (r % 2) * 0.055 + k * 0.11, yy = 0.05 + rad + r * 0.095;
+      if (zz > z1 - 0.06 || yy > yB - 0.06) continue;
+      const g = new THREE.CylinderGeometry(rad, rad, D - 0.06, 9); g.rotateZ(Math.PI / 2); g.translate(xc + 0.01, yy, zz); logs.push(g);
+    }
+    addMesh(mergeGeometries(logs), 'birch', F, { collide: false });
+  }
+  // firebox: steel frame, glass front + both sides, fire inside
+  const fb = [];
+  for (const [zz] of [[z0 + 0.025], [z1 - 0.025]]) for (const xx of [x0 + 0.025, x1 - 0.025]) fb.push(boxGeo(0.05, yF - yB, 0.05, xx, (yB + yF) / 2, zz));
+  fb.push(boxGeo(D, 0.07, W, xc, yB + 0.035, cz)); fb.push(boxGeo(D, 0.05, W, xc, yF - 0.025, cz)); fb.push(boxGeo(0.03, yF - yB, W, x0 + 0.015, (yB + yF) / 2, cz));
+  addMesh(mergeGeometries(fb), 'stove', F);
+  addBox('stove', F, D + 0.04, 0.03, W + 0.04, xc, yF + 0.015, cz);                                       // top plate
+  addBox('stove', F, 0.06, 0.012, 0.16, x1 + 0.005, yB + 0.035, cz, 0, { collide: false });              // door handle strip
+  const fire = new THREE.MeshStandardMaterial({ map: TEX.fire, emissive: 0xffffff, emissiveMap: TEX.fire, emissiveIntensity: 1.6, roughness: 1, side: THREE.DoubleSide });
+  addMesh(quadGeo([x0 + 0.06, yB + 0.08, z0 + 0.05], [x0 + 0.06, yB + 0.08, z1 - 0.05], [x0 + 0.06, yF - 0.07, z1 - 0.05], [x0 + 0.06, yF - 0.07, z0 + 0.05]), fire, F, { collide: false, cast: false });
+  { const ch = []; for (const [dz, ry, yy] of [[-0.07, 0.25, 0.10], [0.07, -0.3, 0.10], [0, 0.05, 0.15]]) { const g = new THREE.CylinderGeometry(0.035, 0.04, 0.34, 9); g.rotateX(Math.PI / 2); g.rotateY(ry); g.translate(xc + 0.02, yB + yy, cz + dz); ch.push(g); }
+    addMesh(mergeGeometries(ch), 'charlog', F, { collide: false, cast: false }); }
+  const gl = [quadGeo([x1 - 0.02, yB + 0.07, z0 + 0.05], [x1 - 0.02, yB + 0.07, z1 - 0.05], [x1 - 0.02, yF - 0.05, z1 - 0.05], [x1 - 0.02, yF - 0.05, z0 + 0.05]),
+              quadGeo([x0 + 0.05, yB + 0.07, z0 + 0.01], [x1 - 0.05, yB + 0.07, z0 + 0.01], [x1 - 0.05, yF - 0.05, z0 + 0.01], [x0 + 0.05, yF - 0.05, z0 + 0.01]),
+              quadGeo([x0 + 0.05, yB + 0.07, z1 - 0.01], [x1 - 0.05, yB + 0.07, z1 - 0.01], [x1 - 0.05, yF - 0.05, z1 - 0.01], [x0 + 0.05, yF - 0.05, z1 - 0.01])];
+  for (const g of gl) windowMeshes.push(addMesh(g, 'glass', F, { cast: false, collide: false }));
+  // floor plate in front of the stove (safety zone)
+  addBox('counter', F, 0.50, 0.008, W + 0.30, x1 + 0.25, 0.004, cz, 0, { collide: false });
+
+  // TV wall: hung walnut cabinet and 60" TV (1.33 × 0.77 m) right of the stove
+  const tz0 = 0.75, tz1 = 2.35, tzc = (tz0 + tz1) / 2;
+  addBox('walnut', F, 0.40, 0.36, tz1 - tz0, xw + 0.20, 0.38, tzc);
+  addBox('steel_black', F, 0.004, 0.006, tz1 - tz0 - 0.02, xw + 0.402, 0.38, tzc, 0, { collide: false });
+  for (const zz of [tz0 + (tz1 - tz0) / 3, tz0 + 2 * (tz1 - tz0) / 3]) addBox('steel_black', F, 0.004, 0.34, 0.004, xw + 0.402, 0.38, zz, 0, { collide: false });
+  addBox('tv', F, 0.03, 0.77, 1.33, xw + 0.04, 1.15, tzc);
+  addBox('steel_black', F, 0.06, 0.03, 0.80, xw + 0.40, 0.575, tzc, 0, { collide: false });             // soundbar
+
+  // L corner sofa: long part with its back to the north portal field, facing west to the TV; return along the north wall
+  const zN = 0.52, sx1 = 17.42, sd = 0.95, sz1 = 3.35, rx0 = 15.25, sh = 0.42, bk = 0.22, bh = 0.82;
+  const sx0 = sx1 - sd;
+  addBox('sofa', F, sd, sh - 0.10, sz1 - zN, sx1 - sd / 2, 0.06 + (sh - 0.10) / 2, (zN + sz1) / 2);                // long base
+  addBox('sofa', F, sx0 - rx0, sh - 0.10, sd, (rx0 + sx0) / 2, 0.06 + (sh - 0.10) / 2, zN + sd / 2);              // return base
+  addBox('sofa', F, bk, bh - 0.06, sz1 - zN, sx1 - bk / 2, 0.06 + (bh - 0.06) / 2, (zN + sz1) / 2);                 // back (portal side)
+  addBox('sofa', F, sx1 - rx0 - bk, bh - 0.06, bk, (rx0 + sx1 - bk) / 2, 0.06 + (bh - 0.06) / 2, zN + bk / 2);      // back (north wall)
+  addBox('sofa', F, sd, 0.62 - 0.06, 0.20, sx1 - sd / 2, 0.06 + 0.28, sz1 - 0.10);                                   // arm (south end)
+  addBox('sofa', F, 0.20, 0.62 - 0.06, sd, rx0 + 0.10, 0.06 + 0.28, zN + sd / 2);                                    // arm (west end)
+  for (const [a, b] of [[zN + bk, zN + sd], [zN + sd, zN + sd + 0.80], [zN + sd + 0.80, sz1 - 0.20]])                 // seat cushions, long part
+    addBox('sofa_cushion', F, sd - bk - 0.02, 0.12, b - a - 0.02, sx0 + (sd - bk) / 2, sh + 0.06 - 0.0, (a + b) / 2, 0, { collide: false });
+  for (const [a, b] of [[rx0 + 0.20, rx0 + 0.20 + 0.70], [rx0 + 0.90, sx0]])                                          // seat cushions, return
+    addBox('sofa_cushion', F, b - a - 0.02, 0.12, sd - bk - 0.02, (a + b) / 2, sh + 0.06, zN + bk + (sd - bk) / 2, 0, { collide: false });
+  for (const zz of [1.35, 2.15, 2.85]) addBox('sofa_cushion', F, 0.16, 0.42, 0.62, sx1 - bk - 0.07, sh + 0.30, zz, -0.0, { collide: false });   // back cushions
+  for (const xx of [15.85, 16.25]) addBox('sofa_cushion', F, 0.58, 0.42, 0.16, xx, sh + 0.30, zN + bk + 0.07, 0, { collide: false });
+  for (const [xx, zz] of [[sx1 - 0.05, zN + 0.05], [sx1 - 0.05, sz1 - 0.05], [rx0 + 0.05, zN + 0.05], [rx0 + 0.05, zN + sd - 0.05], [sx0 + 0.05, sz1 - 0.05]])
+    addBox('steel_black', F, 0.04, 0.06, 0.04, xx, 0.03, zz, 0, { collide: false });                                   // feet
+  // round coffee table + rug
+  { const g = new THREE.CylinderGeometry(0.42, 0.42, 0.03, 40); g.translate(15.55, 0.40, 2.15); addMesh(g, 'walnut', F);
+    const l = new THREE.CylinderGeometry(0.05, 0.08, 0.37, 16); l.translate(15.55, 0.20, 2.15); addMesh(l, 'steel_black', F); }
+  addBox('rug', F, 2.0, 0.01, 2.2, 15.7, 0.006, 2.05, 0, { collide: false });
+}
+
 function mergeStatic() {
-  const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights']);
+  const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights', 'portal']);
   const keepNames = new Set(['terrain', 'roof|roof', 'pergolaRoof', 'stairs']);
   scene.updateMatrixWorld(true);
   let before = 0, after = 0;
@@ -1249,6 +1373,7 @@ window.__api = {
   view: (t, r, th, ph) => { setMode('orbit'); orbit.target.set(...t); orbit.r = r; orbit.theta = th; orbit.phi = ph; applyOrbit(); moved(); },
   walkAt: (x, z, lx, ly, lz, fy = 0) => { setMode('walk'); walk.pos.set(x, groundAt(new THREE.Vector3(x, fy + 0.3, z), 0.6) ?? fy, z); walk.yaw = Math.atan2(lx - x, lz - z); walk.pitch = Math.atan2(ly - walk.pos.y - 1.62, Math.hypot(lx - x, lz - z)); applyWalk(); moved(); },
   bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { orbit.theta += 0.02; applyOrbit(); renderer.render(scene, camera); } const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; let me = 0, li = 0; scene.traverse(o => { if (o.isMesh) me++; if (o.isLight) li++; }); return { msPerFrame: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes: me, lights: li, programs: renderer.info.programs.length }; },
+  walkSim: (legs) => { setMode('walk'); for (const [tx, tz] of legs) { for (let i = 0; i < 400; i++) { const dx = tx - walk.pos.x, dz = tz - walk.pos.z, L = Math.hypot(dx, dz); if (L < 0.05) break; walk.yaw = Math.atan2(dx, dz); stepWalk(new THREE.Vector3(dx / L * 0.03, 0, dz / L * 0.03)); const g = groundAt(walk.pos, 0.45); if (g !== null && g < walk.pos.y) walk.pos.y = g; } } applyWalk(); moved(); return [+walk.pos.x.toFixed(2), +walk.pos.y.toFixed(2), +walk.pos.z.toFixed(2)]; },
   ground: (x, y, z) => groundAt(new THREE.Vector3(x, y, z), 0.6),
   hits: (x, y, z) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0)); r.firstHitOnly = false; return r.intersectObject(collider, false).slice(0, 6).map(h => +h.point.y.toFixed(3)); },
   floorMeshes: () => colliders.filter(m => /concrete_polished/.test(m.name)).map(m => ({ n: m.name, v: m.geometry.attributes.position.count, vis: m.visible, par: m.parent.name })),
