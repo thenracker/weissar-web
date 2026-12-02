@@ -518,7 +518,7 @@ function railing(a, b, y0, h = 1.0, grp = 'n2') {
   const g = quadGeo([a[0], y0 + 0.05, a[1]], [b[0], y0 + 0.05, b[1]], [b[0], y0 + h - 0.05, b[1]], [a[0], y0 + h - 0.05, a[1]]);
   const m = addMesh(g, MAT.railmesh, grp, { cast: true }); return m;
 }
-railing([13.59, 0.66], [13.59, 5.24], C.FL2);
+railing([13.63, 0.66], [13.63, 5.24], C.FL2);
 railing([7.07, 3.94], [8.02, 3.94], C.FL2);
 // stair inner guard (between flights)
 // sloped guard in the gap between the flights, along the upper flight only (the landing stays free to walk across)
@@ -1257,7 +1257,14 @@ async function setPhoto(on) {
   if (on && !ptLib) {
     try { ptLib = await import('three-gpu-pathtracer'); } catch (e) { console.error(e); $('#ptStatus').textContent = 'path tracer se nepodařilo načíst'; state.photo = false; return; }
   }
-  if (on && !pt) { pt = new ptLib.WebGLPathTracer(renderer); pt.tiles.set(2, 2); pt.renderScale = 1; pt.minSamples = 1; pt.fadeDuration = 300; pt.renderDelay = 0; pt.dynamicLowRes = false; pt.textureSize.set(1024, 1024); }
+  if (on && !pt) {
+    pt = new ptLib.WebGLPathTracer(renderer); pt.tiles.set(4, 4); pt.bounces = 4; pt.transmissiveBounces = 3; pt.filterGlossyFactor = 0.5; pt.minSamples = 1; pt.fadeDuration = 300; pt.renderDelay = 0; pt.dynamicLowRes = false; pt.textureSize.set(1024, 1024);
+    pt.renderScale = 1 / DPR_FULL;   // trace at 1 px per CSS px (Retina would be 2.25× the work), denoiser hides the softness
+    // we put the image on the canvas ourselves (once per finished sample, not after every tile), through an edge-aware denoiser
+    pt.renderToCanvas = false; pt.rasterizeScene = false;
+    ptDisp = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).translate(0, 0, -1), new ptLib.DenoiseMaterial({ blending: THREE.NoBlending, depthTest: false, depthWrite: false, premultipliedAlpha: renderer.getContextAttributes().premultipliedAlpha }));
+    ptDisp.frustumCulled = false; ptDispScene.add(ptDisp);
+  }
   glassForPT(on); leavesForPT(on); ptDirty = true; moved();
 }
 // crowns use outward 'volume' normals for raster; the path tracer needs true face normals or it shades them black
@@ -1269,10 +1276,36 @@ function leavesForPT(on) {
     t.material.vertexColors = !on; t.material.needsUpdate = true;
   }
 }
+// samples where the image stops visibly changing: sunny exterior converges fast, interiors lit only through windows need many more
+const PT_TARGET = () => 256;   // with the denoiser ~64 samples already look clean, 256 is fully converged
+let ptExposure = 0, ptMeasuredAt = 0, slowFrames = 0, ptFences = [], ptDisp = null, ptShown = -1;
+const ptDispScene = new THREE.Scene(), ptDispCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+function showPT() {
+  const dn = ptDisp.material, k = THREE.MathUtils.clamp(1 - pt.samples / PT_TARGET(), 0.15, 1);
+  dn.uniforms.map.value = pt.target.texture; dn.uniforms.opacity.value = 1;
+  dn.uniforms.sigma.value = 1.0 + 4.0 * k; dn.uniforms.threshold.value = 0.04 / Math.max(0.05, renderer.toneMappingExposure);
+  renderer.setRenderTarget(null); renderer.render(ptDispScene, ptDispCam);
+}
+// average luminance of the path-traced buffer (downsampled blit to the 64×40 AE target, no tone mapping)
+const aeBlit = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: { map: { value: null } }, depthTest: false, depthWrite: false, toneMapped: false,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+  fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main(){ vec4 c = vec4(0.); for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) c += texture2D(map, vUv + vec2(float(i), float(j)) / vec2(320., 200.)); gl_FragColor = c / 25.; }' }));
+aeBlit.frustumCulled = false; const aeScene = new THREE.Scene(); aeScene.add(aeBlit); const aeCam = new THREE.OrthographicCamera();
+function measurePT() {
+  aeBlit.material.uniforms.map.value = pt.target.texture;
+  const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(aeRT); renderer.render(aeScene, aeCam); renderer.setRenderTarget(null); renderer.toneMapping = tm;
+  renderer.readRenderTargetPixels(aeRT, 0, 0, 64, 40, aeBuf);
+  // arithmetic mean of luminance clamped at 1.5 (log-average is dragged to zero by the black pixels of a noisy early image; clamp keeps sunlit windows from dominating)
+  let s = 0, n = 0; for (let i = 0; i < aeBuf.length; i += 4) { const L = 0.2126 * aeBuf[i] + 0.7152 * aeBuf[i + 1] + 0.0722 * aeBuf[i + 2]; if (L === L) { s += Math.min(L, 1.5); n++; } }
+  const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06), mean = s / Math.max(1, n);
+  console.log('pt exposure: mean', mean.toFixed(4), 'samples', pt.samples.toFixed(1));
+  return THREE.MathUtils.clamp(key * 1.0 / Math.max(1e-4, mean), 0.05, sunAlt < -0.05 ? 6 : 40);
+}
 function preparePT() {
   // path tracer cannot render CSS labels; glass already physical
   const t0 = performance.now();
-  pt.setScene(scene, camera); ptDirty = false; ptReady = true;
+  const ei = scene.environmentIntensity; scene.environmentIntensity = 1;   // raster dims the sky indoors to fake missing GI; the path tracer gets the physical sky
+  pt.setScene(scene, camera); scene.environmentIntensity = ei; ptDirty = false; ptReady = true;
   console.log('pathtracer scene', Math.round(performance.now() - t0), 'ms');
 }
 // auto exposure: log-average luminance of a small linear render
@@ -1340,7 +1373,7 @@ function heuristicExposure() {
 let dprMoving = false;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawDt = now - last; const dt = Math.min(0.05, rawDt / 1000); last = now;
   const anyKey = Object.values(keys).some(Boolean);
   animTick(dt);
   if (state.mode === 'walk') { if (anyKey || walk.vy !== 0) walkTick(dt); } else if (anyKey) orbitTick(dt);
@@ -1353,15 +1386,30 @@ function frame(now) {
   let targetE = heuristicExposure();
   if (!aeDone && sinceMove > 350 && !state.photo) { aeMeasured = measureExposure(); aeDone = true; }
   if (aeDone && aeMeasured) { const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06); targetE = Math.min(aeMeasured * key / 0.22, sunAlt < -0.05 ? 6 : 40); }
+  if (state.photo && ptExposure) targetE = ptExposure;
   const ek = indoorFactor() ? 0.28 : 0.85; envK += (ek - envK) * Math.min(1, dt * 4); scene.environmentIntensity = envK;
   if (Math.abs(targetE - exposure) > 0.005 || Math.abs(ek - envK) > 0.005) { exposure += (targetE - exposure) * Math.min(1, dt * 5); renderer.toneMappingExposure = exposure; needsRender = true; }
   if (needsRender && state.mode === 'walk') updateHint(); else if (state.mode !== 'walk' && hintFor) updateHint();
   if (labelsDirty && sinceMove > 150) { labelOcclusion(); labelsDirty = false; needsRender = true; }
   if (state.photo && idle && pt) {
     if (ptDirty) { preparePT(); ptReset = true; }
-    if (ptReset) { pt.updateCamera(); pt.reset(); ptReset = false; }
-    pt.renderSample();
-    $('#ptStatus').textContent = `fotorealistický výpočet: ${Math.floor(pt.samples)} vzorků`;
+    if (ptReset) { ptShown = -1; const ind = indoorFactor() > 0; pt.renderScale = (ind ? 0.5 : 1) / DPR_FULL;
+      const px = canvas.width * canvas.height * pt.renderScale * pt.renderScale, n = Math.min(32, Math.max(2, Math.ceil(Math.sqrt(px / (ind ? 650 : 4500))))); pt.tiles.set(n, n);    // measured on M1 Pro: ~11 µs/px/sample indoors, ~1.5 outdoors → ~7 ms tiles
+      pt.updateCamera(); pt.reset(); ptReset = false; ptExposure = 0; ptMeasuredAt = 0; slowFrames = 0; }
+    const tgt = PT_TARGET();
+    if (pt.samples >= tgt) { if (ptShown < tgt) { showPT(); ptShown = tgt; } $('#ptStatus').textContent = `hotovo: ${Math.floor(pt.samples)} vzorků (stačí pohnout kamerou)`; return; }   // converged: leave the GPU alone
+    // The browser happily queues unlimited GPU work, which is what froze the whole desktop. So: batches of small tiles (~7 ms GPU each),
+    // a fence after each batch and at most 2 batches in flight (more tiles per batch barely helped: the fence round trip is the limit).
+    const gl = renderer.getContext();
+    ptFences = ptFences.filter(f => { const st = gl.clientWaitSync(f, 0, 0); if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) { gl.deleteSync(f); return false; } return true; });
+    if (ptFences.length >= 2) return;
+    const per = 3;
+    for (let i = 0; i < per && pt.samples < tgt; i++) pt.renderSample();
+    // expose for the path-traced image itself (indirect light makes it brighter/darker than the raster estimate)
+    for (const at of [2, 16, 100]) if (pt.samples >= at && ptMeasuredAt < at) { ptExposure = measurePT(); ptMeasuredAt = at; if (at === 2) { exposure = ptExposure; renderer.toneMappingExposure = exposure; } }
+    if (pt.samples >= 1 && Math.floor(pt.samples) > ptShown) { ptShown = Math.floor(pt.samples); showPT(); }
+    ptFences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
+    $('#ptStatus').textContent = `fotorealistický výpočet: ${Math.floor(pt.samples)} / ${tgt} vzorků`;
     $('#labels').style.visibility = 'hidden';
     return;
   }
@@ -1503,7 +1551,13 @@ requestAnimationFrame(frame);
 window.__api = {
   goPreset, setMode, setPhoto, state, syncToggles, updateSun, PRESETS, camera, orbit, walk, scene,
   set(o) { Object.assign(state, o); syncToggles(); updateSun(); },
-  samples: () => pt ? pt.samples : 0, exposure: () => exposure,
+  ptBench: (opts = {}) => { const gl = renderer.getContext(); const sync = () => { const px = new Float32Array(4); renderer.readRenderTargetPixels(pt.target, 0, 0, 1, 1, px); };
+    if (opts.noLights) { const ls = []; scene.traverse(o => { if (o.isPointLight || o.isSpotLight) ls.push(o); }); ls.forEach(l => l.parent.remove(l)); pt.setScene(scene, camera); }
+    if (opts.noTrees) { G.trees.visible = false; G.site.visible = false; G.neigh.visible = false; pt.setScene(scene, camera); }
+    Object.assign(pt, opts.pt || {}); if (opts.scale) pt.renderScale = opts.scale; pt.tiles.set(1, 1); pt.reset();
+    for (let i = 0; i < 3; i++) pt.renderSample(); sync(); const s0 = pt.samples, t0 = performance.now(); for (let i = 0; i < (opts.n || 8); i++) pt.renderSample(); sync();
+    return { msPerSample: Math.round((performance.now() - t0) / (pt.samples - s0)), w: pt.target.width, h: pt.target.height, bounces: pt.bounces }; },
+  samples: () => pt ? pt.samples : 0, ptTiles: () => pt ? pt.tiles.x : 0, exposure: () => exposure,
   walkR: (r) => { WALK_R = r; },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
   lens: (mm) => { state.lens = mm; applyLens(); },
