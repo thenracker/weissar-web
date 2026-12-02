@@ -12,7 +12,7 @@ const CFG = window.__CFG;
 const C = M.consts;
 const $ = (s) => document.querySelector(s);
 const state = {
-  mode: 'orbit', roof: true, furniture: CFG.mode === 'interior', labels: CFG.mode === 'interior', shadows: true,
+  mode: 'orbit', roof: true, furniture: true, lens: 20, labels: CFG.mode === 'interior', shadows: true,
   blinds: false, gate: false, portal: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
 };
 
@@ -210,7 +210,6 @@ std('neigh_roof', { color: 0xffffff, map: TEX.tiles, roughness: 0.8, uvScale: 2 
 std('bark', { color: 0xffffff, map: TEX.bark, roughness: 1 });
 std('leaves', { color: 0x4f7a32, roughness: 0.9 });
 std('brick', { color: 0x9b5a40, roughness: 0.9 });
-std('person', { color: 0x9aa3ad, roughness: 0.6 });
 std('fabric', { color: 0xd8d2c6, roughness: 1.0 });
 std('fabric_dark', { color: 0x3a3c40, roughness: 1.0 });
 std('sofa', { color: 0x9a948b, roughness: 1.0 });
@@ -373,8 +372,20 @@ function addWindow(o) {
     PORTAL.anim = anim({ kind: 'portal', key: 'portal', meshes: lm, speed: 0.4, apply: (t) => leaf.position.set(0, 0, (PORTAL.slide - 0.08) * t) });
     return;
   }
-  const glass = quadGeo(P(-w / 2 + fw, y0 + fw, dep / 2), P(w / 2 - fw, y0 + fw, dep / 2), P(w / 2 - fw, y1 - fw, dep / 2), P(-w / 2 + fw, y1 - fw, dep / 2));
-  const gm = addMesh(glass, 'glass', 'win', { cast: false }); windowMeshes.push(gm);
+  if (o.kind === 'os' && y0 < 0.05) {
+    // balcony door (e.g. O04 in the kitchen): glazed turn leaf hinged on the -s side, opens inward like the other doors
+    const [ax, az] = along, L = w - 2 * fw - 0.01, Hh = y1 - y0 - 2 * fw - 0.01, lw = 0.08, ld = 0.07;
+    const piv = new THREE.Group(); const hp = P(-w / 2 + fw + 0.005, y0 + fw + 0.005, dep / 2); piv.position.set(...hp); G.doors1.add(piv);
+    const base = Math.atan2(-az, ax), sg = (Math.abs(az - inX) < 1e-6 && Math.abs(-ax - inZ) < 1e-6) ? 1 : -1;
+    const lf = [boxGeo(L, lw, ld, L / 2, lw / 2, 0), boxGeo(L, lw, ld, L / 2, Hh - lw / 2, 0), boxGeo(lw, Hh - 2 * lw, ld, lw / 2, Hh / 2, 0), boxGeo(lw, Hh - 2 * lw, ld, L - lw / 2, Hh / 2, 0)];
+    const meshes = [addMesh(mergeGeometries(lf), 'frame', piv)];
+    const gl = addMesh(quadGeo([lw, lw, 0], [L - lw, lw, 0], [L - lw, Hh - lw, 0], [lw, Hh - lw, 0]), 'glass', piv, { cast: false }); windowMeshes.push(gl); meshes.push(gl);
+    meshes.push(addBox('chrome_black', piv, 0.02, 0.16, 0.03, L - lw / 2, 1.05 - y0 - fw, sg * (ld / 2 + 0.02), 0, { collide: false }));
+    anim({ kind: 'door', meshes, speed: 0.9, apply: (t) => { piv.rotation.y = base + sg * 1.48 * t; } });
+  } else {
+    const glass = quadGeo(P(-w / 2 + fw, y0 + fw, dep / 2), P(w / 2 - fw, y0 + fw, dep / 2), P(w / 2 - fw, y1 - fw, dep / 2), P(-w / 2 + fw, y1 - fw, dep / 2));
+    const gm = addMesh(glass, 'glass', 'win', { cast: false }); windowMeshes.push(gm);
+  }
   // exterior sill flashing + interior board + šambrána (100 mm surround)
   if (y0 > 0.05 || o.id === 'O12') {
     const so = P(0, y0 - 0.015, -0.16);
@@ -923,17 +934,6 @@ for (const r of M.rooms) {
   const o = new CSS2DObject(el); o.position.set(r.x, r.y + 1.2, r.z); o.userData.floor = r.y > 1 ? 2 : 1; G.labels.add(o);
 }
 
-// ---------------------------------------------------------------- person 180 cm
-const person = new THREE.Group();
-{
-  const add = (g) => { const m = new THREE.Mesh(g, MAT.person); m.castShadow = true; person.add(m); };
-  for (const s of [-1, 1]) { const g = new THREE.CapsuleGeometry(0.065, 0.78, 4, 10); g.translate(s * 0.10, 0.46, 0); add(g); }
-  { const g = new THREE.CapsuleGeometry(0.17, 0.42, 4, 12); g.scale(1, 1, 0.65); g.translate(0, 1.18, 0); add(g); }
-  for (const s of [-1, 1]) { const g = new THREE.CapsuleGeometry(0.045, 0.56, 4, 8); g.rotateZ(s * 0.12); g.translate(s * 0.25, 1.15, 0); add(g); }
-  { const g = new THREE.SphereGeometry(0.105, 18, 14); g.scale(0.9, 1.15, 1); g.translate(0, 1.68, 0); add(g); }
-  const el = document.createElement('div'); el.className = 'lbl small'; el.textContent = '180 cm'; const lo = new CSS2DObject(el); lo.position.set(0, 1.95, 0); person.add(lo);
-}
-person.position.set(4.0, 0, 12.2); scene.add(person);
 
 // ---------------------------------------------------------------- collision BVH
 let collider = null;
@@ -958,10 +958,14 @@ let lastMove = performance.now();
 function applyOrbit() {
   orbit.phi = THREE.MathUtils.clamp(orbit.phi, 0.05, Math.PI * 0.495); orbit.r = THREE.MathUtils.clamp(orbit.r, 1.5, 400);
   const s = Math.sin(orbit.phi);
+  if (camera.near !== 0.1) { camera.near = 0.1; camera.updateProjectionMatrix(); }
   camera.position.set(orbit.target.x + orbit.r * s * Math.sin(orbit.theta), orbit.target.y + orbit.r * Math.cos(orbit.phi), orbit.target.z + orbit.r * s * Math.cos(orbit.theta));
   camera.lookAt(orbit.target);
 }
+// lens as a full-frame focal length (36 mm across the longer side of the screen)
+function applyLens() { camera.filmGauge = 36; camera.setFocalLength(state.lens); moved(); }
 function applyWalk() {
+  if (camera.near !== 0.05) { camera.near = 0.05; camera.updateProjectionMatrix(); }
   camera.position.set(walk.pos.x, walk.pos.y + walk.eye, walk.pos.z);
   const d = new THREE.Vector3(Math.sin(walk.yaw) * Math.cos(walk.pitch), Math.sin(walk.pitch), Math.cos(walk.yaw) * Math.cos(walk.pitch));
   camera.lookAt(camera.position.clone().add(d));
@@ -1034,15 +1038,12 @@ function updateHint(force) {
 }
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 const ray = new THREE.Raycaster();
-let placing = false;
 function onClick(e) {
   const rect = canvas.getBoundingClientRect(); const v = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
-  if (!placing && !e.altKey) { const o = aimAt(v, state.mode === 'walk' ? 2.8 : 300); if (o) toggleAnim(o); return; }
-  ray.setFromCamera(v, camera); ray.firstHitOnly = true;
-  const hit = ray.intersectObject(collider, false)[0];
-  if (hit && hit.face && Math.abs(hit.face.normal.y) > 0.6) { person.position.copy(hit.point); placing = false; $('#btnPerson').classList.remove('on'); ptDirty = true; renderer.shadowMap.needsUpdate = true; moved(); }
+  const o = aimAt(v, state.mode === 'walk' ? 2.8 : 300); if (o) toggleAnim(o);
 }
 // walking with collisions (BVH shapecast, two spheres)
+let WALK_R = 0.15;   // observer body radius (was 0.24 – too fat for the aisles once the furniture is on)
 const tmpV = new THREE.Vector3(), tmpS = new THREE.Sphere(), tmpBox = new THREE.Box3();
 function pushOut(center, r) {
   tmpS.set(center, r); let hit = false;
@@ -1061,7 +1062,7 @@ function groundAt(p, maxUp = 0.45) {
 }
 function stepWalk(delta) {
   const p = walk.pos.clone().add(delta);
-  for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, 0.24); p.x = c.x; p.z = c.z; }
+  for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, WALK_R); p.x = c.x; p.z = c.z; }
   if (PORTAL && PORTAL.anim.t < 0.6 && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
   const g = groundAt(p);
   if (g !== null && g <= p.y + 0.45) { p.y = g; walk.vy = 0; }
@@ -1095,9 +1096,9 @@ function setMode(m) {
   if (m === 'walk') {
     // drop into the scene at the orbit target (ground below it)
     const p = orbit.target.clone(); const g = groundAt(new THREE.Vector3(p.x, Math.max(p.y, 0), p.z), 8);
-    walk.pos.set(p.x, g ?? 0, p.z); walk.yaw = orbit.theta + Math.PI; walk.pitch = -0.05; person.visible = false;
+    walk.pos.set(p.x, g ?? 0, p.z); walk.yaw = orbit.theta + Math.PI; walk.pitch = -0.05;
   } else {
-    orbit.target.set(walk.pos.x, walk.pos.y + 1.0, walk.pos.z); orbit.r = 12; orbit.theta = walk.yaw + Math.PI; orbit.phi = 1.1; person.visible = true;
+    orbit.target.set(walk.pos.x, walk.pos.y + 1.0, walk.pos.z); orbit.r = 12; orbit.theta = walk.yaw + Math.PI; orbit.phi = 1.1;
   }
   state.mode = m; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   (m === 'walk' ? applyWalk : applyOrbit)(); moved();
@@ -1131,7 +1132,7 @@ function goPreset(i) {
   if (p.cut !== undefined) { state.cut2 = !!p.cut; syncToggles(); }
   if (p.mode === 'orbit') { state.mode = 'walk'; setMode('orbit'); orbit.target.set(...p.target); orbit.r = p.r; orbit.theta = p.theta; orbit.phi = p.phi; applyOrbit(); }
   else {
-    if (state.mode !== 'walk') { state.mode = 'walk'; person.visible = false; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === 'walk')); }
+    if (state.mode !== 'walk') { state.mode = 'walk'; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === 'walk')); }
     const y0 = p.floorY ?? 0; const g = groundAt(new THREE.Vector3(p.pos[0], y0 + 0.3, p.pos[1]), 0.6);
     walk.pos.set(p.pos[0], g ?? y0, p.pos[1]); const dx = p.look[0] - p.pos[0], dz = p.look[2] - p.pos[1];
     walk.yaw = Math.atan2(dx, dz); walk.pitch = Math.atan2(p.look[1] - (walk.pos.y + walk.eye), Math.hypot(dx, dz)); applyWalk();
@@ -1285,7 +1286,7 @@ function buildUI() {
   $('#season').onchange = () => { state.season = $('#season').value; applySeason(); };
   $('#photo').onchange = () => setPhoto($('#photo').checked);
   $('#zin').onclick = () => zoom(0.8); $('#zout').onclick = () => zoom(1.25);
-  $('#btnPerson').onclick = () => { placing = !placing; $('#btnPerson').classList.toggle('on', placing); };
+  const lens = $('#lens'); lens.value = String(state.lens); lens.onchange = () => { state.lens = +lens.value; applyLens(); };
   $('#nightBtn').onclick = () => { state.hour = 21.5; $('#hour').value = state.hour; updateSun(); };
   $('#panelToggle').onclick = () => $('#panel').classList.toggle('collapsed');
   $('#helpBtn').onclick = () => $('#help').classList.toggle('show');
@@ -1293,7 +1294,7 @@ function buildUI() {
 
 // ---------------------------------------------------------------- loop
 function resize() {
-  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); labelRenderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); moved();
+  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); labelRenderer.setSize(w, h); camera.aspect = w / h; applyLens();
 }
 window.addEventListener('resize', resize);
 let last = performance.now();
@@ -1489,13 +1490,17 @@ window.__api = {
   goPreset, setMode, setPhoto, state, syncToggles, updateSun, PRESETS, camera, orbit, walk, scene,
   set(o) { Object.assign(state, o); syncToggles(); updateSun(); },
   samples: () => pt ? pt.samples : 0, exposure: () => exposure,
+  walkR: (r) => { WALK_R = r; },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
+  lens: (mm) => { state.lens = mm; applyLens(); },
   view: (t, r, th, ph) => { setMode('orbit'); orbit.target.set(...t); orbit.r = r; orbit.theta = th; orbit.phi = ph; applyOrbit(); moved(); },
   walkAt: (x, z, lx, ly, lz, fy = 0) => { setMode('walk'); walk.pos.set(x, groundAt(new THREE.Vector3(x, fy + 0.3, z), 0.6) ?? fy, z); walk.yaw = Math.atan2(lx - x, lz - z); walk.pitch = Math.atan2(ly - walk.pos.y - 1.62, Math.hypot(lx - x, lz - z)); applyWalk(); moved(); },
   bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { orbit.theta += 0.02; applyOrbit(); renderer.render(scene, camera); } const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; let me = 0, li = 0; scene.traverse(o => { if (o.isMesh) me++; if (o.isLight) li++; }); return { msPerFrame: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes: me, lights: li, programs: renderer.info.programs.length }; },
   walkSim: (legs) => { setMode('walk'); for (const [tx, tz] of legs) { for (let i = 0; i < 400; i++) { const dx = tx - walk.pos.x, dz = tz - walk.pos.z, L = Math.hypot(dx, dz); if (L < 0.05) break; walk.yaw = Math.atan2(dx, dz); stepWalk(new THREE.Vector3(dx / L * 0.03, 0, dz / L * 0.03)); const g = groundAt(walk.pos, 0.45); if (g !== null && g < walk.pos.y) walk.pos.y = g; } } applyWalk(); moved(); return [+walk.pos.x.toFixed(2), +walk.pos.y.toFixed(2), +walk.pos.z.toFixed(2)]; },
   pick: (x, y, z, dx, dy, dz) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()); r.far = 8; const out = []; scene.traverse(o => { if (o.isMesh && o.visible) for (const h of r.intersectObject(o, false)) out.push({ d: +h.distance.toFixed(2), m: Object.keys(MAT).find(k => MAT[k] === o.material) || o.material.type, g: o.parent && o.parent.name, n: o.name, y: +h.point.y.toFixed(2) }); }); return out.sort((a, b) => a.d - b.d).slice(0, 12); },
   ground: (x, y, z) => groundAt(new THREE.Vector3(x, y, z), 0.6),
+  clear: (x, z, y = 0) => { const t = {}; let m = 9; for (const hh of [0.55, 1.25]) { collider.geometry.boundsTree.closestPointToPoint(new THREE.Vector3(x, y + hh, z), t); m = Math.min(m, t.distance); } return m; },
+  openAll: (v = true) => { for (const o of ANIM) if (o.kind === 'door') { o.t = o.target = v ? 1 : 0; o.apply(ease(o.t)); } buildCollider(); moved(); },
   hits: (x, y, z) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0)); r.firstHitOnly = false; return r.intersectObject(collider, false).slice(0, 6).map(h => +h.point.y.toFixed(3)); },
   floorMeshes: () => colliders.filter(m => /concrete_polished/.test(m.name)).map(m => ({ n: m.name, v: m.geometry.attributes.position.count, vis: m.visible, par: m.parent.name })),
 };
