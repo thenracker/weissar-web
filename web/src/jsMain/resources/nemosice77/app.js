@@ -13,7 +13,7 @@ const C = M.consts;
 for (const r of M.rooms) if (r.id === '2.02') { r.x = 5.27; r.z = 2.7; }   // the plan label sits outside the house (lamp + label floated above the eave)
 const $ = (s) => document.querySelector(s);
 const state = {
-  mode: 'orbit', roof: true, furniture: true, lens: 20, labels: false, shadows: true,
+  mode: 'orbit', roof: true, furniture: true, lens: 15, labels: false, shadows: true,
   blinds: false, gate: false, portal: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
 };
 
