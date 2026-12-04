@@ -907,6 +907,21 @@ for (const [x, y, z] of [[4.85, 2.2, 9.8], [18.15, 2.2, 3.0], [18.15, 2.2, 6.4],
 }
 // street lamp
 { addBox('steel_grey', 'site', 0.12, 6, 0.12, -1.2, 3, 19.6); const l = new THREE.PointLight(0xffe2b0, 0, 0, 2); l.position.set(-2.2, 6, 19.6); G.lights.add(l); extLights.push(l); }
+// Night lighting: 26 point lights made every pixel loop over all of them (nights ran at half the frame rate).
+// The fixtures above are only light *sources*; a fixed pool of 6 lights is placed at the sources nearest to the camera
+// (same floor first). A fixed count means no shader recompiles while walking around.
+const LSRC = [...roomLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 18 })), ...extLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 12 }))];
+for (const l of [...roomLights, ...extLights]) G.lights.remove(l);
+const LPOOL = []; for (let k = 0; k < 6; k++) { const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.visible = false; G.lights.add(l); LPOOL.push(l); }
+let isNight = false, lightsAt = new THREE.Vector3(1e9, 0, 0);
+function assignLights(force) {
+  if (!isNight) return; const cp = camera.position;
+  if (!force && cp.distanceToSquared(lightsAt) < 0.25) return; lightsAt.copy(cp);
+  const score = (s) => s.p.distanceToSquared(cp) + (Math.abs(s.p.y - cp.y) > 2.2 ? 40 : 0);
+  const pick = LSRC.slice().sort((a, b) => score(a) - score(b));
+  LPOOL.forEach((l, k) => { const s = pick[k]; l.position.copy(s.p); l.color.copy(s.c); l.intensity = s.i; });
+  if (typeof ptDirty !== 'undefined') ptDirty = true; renderer.shadowMap.needsUpdate = true;
+}
 
 // ---------------------------------------------------------------- sky (equirect, CPU) + sun position
 const SKY_W = 512, SKY_H = 256;
@@ -989,8 +1004,7 @@ function updateSun() {
   sun.intensity = 3.2 * day; sun.color.setRGB(1, 0.80 + 0.18 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5), 0.62 + 0.36 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5));
   sun.castShadow = state.shadows && day > 0.01;
   const night = sp.alt < -0.035;
-  for (const l of roomLights) { l.intensity = night ? 18 : 0; l.visible = night; }
-  for (const l of extLights) { l.intensity = night ? 12 : 0; l.visible = night; }
+  isNight = night; for (const l of LPOOL) l.visible = night; assignLights(true);
   renderer.shadowMap.needsUpdate = true; needsRender = true;
   MAT.lampOn.emissiveIntensity = night ? 3 : 0;
   buildSky();
@@ -1046,7 +1060,7 @@ function applyWalk() {
   camera.lookAt(camera.position.clone().add(d));
 }
 let needsRender = true, aeDone = false, labelsDirty = true;
-function moved() { lastMove = performance.now(); ptReset = true; needsRender = true; aeDone = false; labelsDirty = true; }
+function moved() { if (isNight) assignLights(false); lastMove = performance.now(); ptReset = true; needsRender = true; aeDone = false; labelsDirty = true; }
 function rotate(dx, dy) {
   if (state.mode === 'orbit') { orbit.theta -= dx; orbit.phi -= dy; applyOrbit(); }
   else { walk.yaw -= dx; walk.pitch = THREE.MathUtils.clamp(walk.pitch - dy, -1.4, 1.4); applyWalk(); }
@@ -1861,7 +1875,7 @@ BOOKC.forEach((c, i) => std('book' + i, { color: c, roughness: 0.85 }));
   bookcase(false, 0.56, 3.96, 11.10, 1, y2, 0.32, (z) => ceilAt(z) - 0.02, 0.85, 0.36);
   { const x0 = 11.86, x1 = 12.58, z0 = 1.25, z1 = 2.90;
     B('sofa', x0, x1, y2 + 0.10, y2 + 0.36, z0, z1); B('sofa_cushion', x0 + 0.03, x1 - 0.03, y2 + 0.36, y2 + 0.46, z0 + 0.45, z1 - 0.02, NC);
-    { const g = new THREE.BoxGeometry(x1 - x0, 0.12, 0.62); g.rotateX(-0.85); g.translate((x0 + x1) / 2, y2 + 0.58, z0 + 0.28); addMesh(g, 'sofa_cushion', F, NC); }
+    { const g = new THREE.BoxGeometry(x1 - x0, 0.12, 0.62); g.rotateX(0.85); g.translate((x0 + x1) / 2, y2 + 0.58, z0 + 0.30); addMesh(g, 'sofa_cushion', F, NC); }
     legs(x0, x1, z0, z1, y2, y2 + 0.10, 0.015, 0.05); B('throw', x0 + 0.02, x1 - 0.02, y2 + 0.46, y2 + 0.48, z1 - 0.55, z1 - 0.15, NC);
     floorLamp(12.85, 2.95, y2, 1.35); rug(11.6, 12.9, 1.6, 3.4, y2, 'wool_rug'); }
 
