@@ -514,7 +514,9 @@ function addDoorLeaf(d, mat = 'walnut', hh = null, thick = 0.04, catFlap = false
 }
 // Petr: room doors open toward you into the corridor (spíž, technická, prádelna, pokoje, WC/sklad 2.NP …). The plan arcs mostly swing
 // into the rooms; mirror those across the wall. Kept as drawn: 1.11 / 1.12 (already into the corridor) and šatna 2.08 (from the bedroom).
-const swingKeep = (d) => (d.y < 1 && Math.abs(d.h[0] - 8.02) < 0.05) || Math.abs(d.h[0] - 8.2225) < 0.05;
+// Petr later: kids' rooms 2.01 / 2.06, WC 2.02 and the upstairs technical room 2.07 open inward (as drawn) too.
+const swingKeep = (d) => (d.y < 1 && Math.abs(d.h[0] - 8.02) < 0.05) || Math.abs(d.h[0] - 8.2225) < 0.05 ||
+  (d.y > 1 && (Math.abs(d.h[0] - 4.595) < 0.05 || Math.abs(d.h[0] - 5.62) < 0.05));
 for (const d of M.doors) if (!d.ext) addDoorLeaf(swingKeep(d) ? d : { ...d, o: [2 * d.h[0] - d.o[0], 2 * d.h[1] - d.o[1]] });
 
 // ---------------------------------------------------------------- stairs (steel stringers, oak treads, no risers)
