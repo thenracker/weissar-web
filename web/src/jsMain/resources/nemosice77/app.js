@@ -213,6 +213,13 @@ std('ceramic', { color: 0xf7f7f5, roughness: 0.15 });
 std('chrome_black', { color: 0x111111, roughness: 0.3, metalness: 0.9 });
 std('grass', { color: 0xffffff, map: TEX.grass, roughness: 1.0, uvScale: 4 });
 std('gravel', { color: 0xffffff, map: TEX.gravel, roughness: 1.0, uvScale: 2 });
+TEX.grasspav = canvasTex(512, 512, (g, w, h) => {   // zatravňovací dlaždice: concrete lattice, grass in the cells (tile = 0.4 m, 4 × 4 per texture)
+  g.drawImage(TEX.grass.image, 0, 0); const c = w / 4;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = 128 + rnd() * 22; g.fillStyle = `rgb(${v},${v - 3},${v - 8})`;
+    g.fillRect(i * c, j * c, c, 14); g.fillRect(i * c, j * c, 14, c); g.fillRect(i * c + c / 2 - 6, j * c, 12, c); g.fillRect(i * c, j * c + c / 2 - 6, c, 12); }
+  speckle(g, w, h, 'rgba(0,0,0,0)', 9000, 0.10, 1.2);
+});
+std('grasspav', { color: 0xffffff, map: TEX.grasspav, roughness: 1.0, uvScale: 1.6 });
 std('pavers', { color: 0xffffff, map: TEX.pavers, roughness: 0.95, uvScale: 1.6 });
 std('asphalt', { color: 0xffffff, map: TEX.asphalt, roughness: 0.95, uvScale: 3 });
 std('concrete_ext', { color: 0xb9b7b2, map: TEX.concrete, roughness: 0.85, uvScale: 3 });
@@ -415,9 +422,9 @@ function addWindow(o) {
   }
   // exterior sill flashing + interior board + šambrána (100 mm surround)
   if (y0 > 0.05 || o.id === 'O12') {
-    const so = P(0, y0 - 0.015, -0.16);
+    const so = P(0, y0 - 0.009, -0.16);   // top 6 mm above the wall / surround tops (was coplanar → flicker)
     addBox('flashing', grp, Math.abs(nx) > 0 ? 0.30 : w + 0.06, 0.03, Math.abs(nx) > 0 ? w + 0.06 : 0.30, so[0], so[1], so[2]);
-    const si = P(0, y0 - 0.012, 0.25);
+    const si = P(0, y0 - 0.0045, 0.25);
     if (o.id !== 'O12') addBox('wallcap', grp, Math.abs(nx) > 0 ? 0.36 : w + 0.04, 0.025, Math.abs(nx) > 0 ? w + 0.04 : 0.36, si[0], si[1], si[2]);
   }
   const f = o.face, out = 0.03, bw = 0.10;
@@ -648,7 +655,13 @@ function terrainH(x, z) {
     const pp = gg.attributes.position; for (let i = 0; i < pp.count; i++) pp.setY(i, terrainH(pp.getX(i), pp.getZ(i)) + dy);
     return addMesh(gg, mat, 'site', { cast: false });
   };
-  zone(SITE.gravel, 'gravel', 0.03); zone(SITE.pavers, 'pavers', 0.05); zone(SITE.driveway, 'concrete_ext', 0.06);
+  // Petr 2026-12-04: grass pavers from the street all the way to the garage (instead of gravel), grass behind it,
+  // 1 m plank deck along the south facade joining the living-room terrace; stepping stones only in front of the entrance
+  zone([[0.2, 9.32], [9.43, 9.32], [9.43, 11.67], [0.2, 11.62]], 'pavers', 0.05);
+  zone([[0.2, 11.62], [9.43, 11.67], [9.43, 10.32], [16.55, 10.32], [16.55, 18.25], [0.3, 18.18]], 'grasspav', 0.04);
+  zone(SITE.driveway, 'concrete_ext', 0.06);
+  { const T = M.terrace; addBox('deck', 'outdoor', T.x0 - 9.43 + 0.02, 0.05, 1.0, (9.43 + T.x0) / 2, -0.04, 9.32 + 0.5);
+    addBox('deck', 'outdoor', T.x0 - 9.43, 0.25, 0.03, (9.43 + T.x0) / 2, -0.19, 10.32 - 0.015); }
   // street + verge
   const st = SITE.street;
   addBox('asphalt', 'site', st.x1 - st.x0, 0.06, 260, (st.x0 + st.x1) / 2, -0.13, 8, 0, { cast: false });
@@ -953,8 +966,8 @@ function applySeason() {
   const s = seasonOf(state.day);
   const terrain = G.site.getObjectByName('terrain');
   const roofMesh = G.roof.getObjectByName('roof|roof');
-  if (s === 'zima') { terrain.material = snowMat; if (roofMesh) roofMesh.material = snowMat; G.site.children.forEach(c => { if (c.material === MAT.gravel || c.material === MAT.pavers) c.visible = false; }); }
-  else { terrain.material = MAT.grass; if (roofMesh) roofMesh.material = MAT.roof; G.site.children.forEach(c => { if (c.material === MAT.gravel || c.material === MAT.pavers) c.visible = true; }); }
+  if (s === 'zima') { terrain.material = snowMat; if (roofMesh) roofMesh.material = snowMat; G.site.children.forEach(c => { if (c.material === MAT.gravel || c.material === MAT.pavers || c.material === MAT.grasspav) c.visible = false; }); }
+  else { terrain.material = MAT.grass; if (roofMesh) roofMesh.material = MAT.roof; G.site.children.forEach(c => { if (c.material === MAT.gravel || c.material === MAT.pavers || c.material === MAT.grasspav) c.visible = true; }); }
   MAT.grass.color.set(s === 'leto' ? 0xffffff : s === 'jaro' ? 0xf0fff0 : s === 'podzim' ? 0xe6dcc0 : 0xffffff);
   for (const t of trees) {
     t.visible = s !== 'zima';
