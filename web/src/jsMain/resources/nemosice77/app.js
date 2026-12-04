@@ -1565,8 +1565,11 @@ function frame(now) {
   if (!R && sinceMove > 250 && dprMoving) { renderer.setPixelRatio(DPR_FULL); dprMoving = false; needsRender = true; }
   // exposure: cheap heuristic while moving, one measured correction after the camera stops (no GPU stalls during motion)
   let targetE = heuristicExposure();
-  if (!aeDone && sinceMove > 350 && !state.photo) { aeMeasured = measureExposure(); aeDone = true; }
-  if (aeDone && aeMeasured) { const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06); targetE = Math.min(aeMeasured * key / 0.22, sunAlt < -0.05 ? 6 : 40); }
+  if (!aeDone && sinceMove > 350 && !state.photo) { aeMeasured = measureExposure(); aeDone = true; aeAt = [indoorFactor(), state.hour, state.day]; }
+  // keep the last measured exposure while the camera moves (the heuristic is far too bright at night, so every move flashed the
+  // image bright and back). Fall back to the heuristic only after crossing indoors/outdoors or changing the time.
+  const aeValid = aeMeasured && aeAt && aeAt[0] === indoorFactor() && aeAt[1] === state.hour && aeAt[2] === state.day;
+  if (aeValid) { const key = 0.06 + 0.16 * THREE.MathUtils.smoothstep(sunAlt, -0.10, 0.06); targetE = Math.min(aeMeasured * key / 0.22, sunAlt < -0.05 ? 6 : 40); }
   if (state.photo && ptExposure) targetE = ptExposure;
   const ek = indoorFactor() ? 0.28 : 0.85; envK += (ek - envK) * Math.min(1, dt * 4); scene.environmentIntensity = envK;
   if (Math.abs(targetE - exposure) > 0.005 || Math.abs(ek - envK) > 0.005) { exposure += (targetE - exposure) * Math.min(1, dt * 5); renderer.toneMappingExposure = exposure; needsRender = true; }
@@ -1602,7 +1605,7 @@ function frame(now) {
   renderer.render(scene, camera); $('#labels').style.visibility = 'visible';
   labelRenderer.render(scene, camera);
 }
-let aeMeasured = 0;
+let aeMeasured = 0, aeAt = null;
 
 // ---------------------------------------------------------------- merge static meshes (draw calls: hundreds -> tens)
 
