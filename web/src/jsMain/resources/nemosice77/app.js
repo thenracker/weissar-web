@@ -10,6 +10,7 @@ THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 const M = window.__MODEL;
 const CFG = window.__CFG;
 const C = M.consts;
+for (const r of M.rooms) if (r.id === '2.02') { r.x = 5.27; r.z = 2.7; }   // the plan label sits outside the house (lamp + label floated above the eave)
 const $ = (s) => document.querySelector(s);
 const state = {
   mode: 'orbit', roof: true, furniture: true, lens: 20, labels: false, shadows: true,
@@ -368,25 +369,34 @@ function addWindow(o) {
     // Millennium Plus door: opaque anthracite leaf (opened inward like in plan), narrow glass strip
     addMesh(mergeGeometries(frame), 'frame', grp);
     const d = M.doors.find(dd => dd.ext === o.id);
-    if (d) addDoorLeaf(d, 'frame', 2.30, 0.07, o.id === 'O17');
+    if (d) {
+      // the leaf sits in the frame (the plan arc is drawn at the wall face, 0.2–0.3 m off): hinge on the same end as in the plan,
+      // leaf plane in the middle of the frame depth, opening inward
+      const [ax, az] = along, sH = Math.sign((d.h[0] - P(0, 0)[0]) * ax + (d.h[1] - P(0, 0)[2]) * az) || -1;
+      const h = P(sH * (w / 2 - fw), 0, dep / 2), c = P(-sH * (w / 2 - fw), 0, dep / 2), L = w - 2 * fw;
+      addDoorLeaf({ h: [h[0], h[2]], c: [c[0], c[2]], o: [h[0] + inX * L, h[2] + inZ * L], y: y0, hh: y1 - y0 }, 'frame', y1 - y0 - fw - 0.01, 0.07, o.id === 'O17');
+    }
     return;
   }
   addMesh(mergeGeometries(frame), 'frame', grp);
   if (o.kind === 'slide') {
-    // HS portal: outer fields fixed, middle field is a lift-and-slide leaf (button "Otevřít portál") sliding behind the south field
+    // HS portal: outer fields fixed, middle field is a lift-and-slide leaf (button "Otevřít portál") sliding behind the north (living-room) field
     const a = -w / 2 + w / 3, b = w / 2 - w / 3;
     for (const [sa, sb] of [[-w / 2 + fw, a - 0.03], [b + 0.03, w / 2 - fw]]) windowMeshes.push(addMesh(quadGeo(P(sa, y0 + fw, dep / 2), P(sb, y0 + fw, dep / 2), P(sb, y1 - fw, dep / 2), P(sa, y1 - fw, dep / 2)), 'glass', 'win', { cast: false }));
     const lf = []; const lseg = (sa, sb, ya, yb) => { const ca = P((sa + sb) / 2, (ya + yb) / 2, dep / 2 + 0.07); lf.push(boxGeo(0.06, yb - ya, sb - sa, ca[0], ca[1], ca[2])); };
     const la = a + 0.03, lb = b - 0.03, lw = 0.07;
     lseg(la, lb, y0 + fw, y0 + fw + lw); lseg(la, lb, y1 - fw - lw, y1 - fw); lseg(la, la + lw, y0 + fw, y1 - fw); lseg(lb - lw, lb, y0 + fw, y1 - fw);
-    lseg(lb - lw - 0.02, lb - lw, 0.95, 1.25);   // pull handle
+    // full-height pull bar on the room side of the south (trailing) edge, ~50 mm into the room (Petr)
+    { const hb = P(lb - lw / 2, (y0 + y1) / 2, dep / 2 + 0.07 + 0.03 + 0.035), hs = P(lb - lw / 2, 0, dep / 2 + 0.07 + 0.03 + 0.012);
+      lf.push(boxGeo(0.03, y1 - y0 - 2 * fw - 0.12, 0.035, hb[0], hb[1], hb[2]));
+      for (const yy of [y0 + fw + 0.10, y1 - fw - 0.10]) lf.push(boxGeo(0.024, 0.03, 0.024, hs[0], yy, hs[2])); }
     const leaf = new THREE.Group(); leaf.name = 'portalLeaf'; G.portal.add(leaf);
     addMesh(mergeGeometries(lf), 'frame', leaf, { collide: false });
     const lg = addMesh(quadGeo(P(la + lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y0 + fw + lw, dep / 2 + 0.07), P(lb - lw, y1 - fw - lw, dep / 2 + 0.07), P(la + lw, y1 - fw - lw, dep / 2 + 0.07)), 'glass', leaf, { cast: false, collide: false });
     windowMeshes.push(lg);
     PORTAL = { leaf, slide: lb - la, z0: o.c + la, z1: o.c + lb, x0: o.face - 0.75, x1: o.face + 0.25 };
     const lm = []; leaf.traverse(m => { if (m.isMesh) lm.push(m); });
-    PORTAL.anim = anim({ kind: 'portal', key: 'portal', meshes: lm, speed: 0.4, apply: (t) => leaf.position.set(0, 0, (PORTAL.slide - 0.08) * t) });
+    PORTAL.anim = anim({ kind: 'portal', key: 'portal', meshes: lm, speed: 0.4, apply: (t) => leaf.position.set(0, 0, -(PORTAL.slide - 0.08) * t) });   // slides north behind the living-room field (Petr)
     return;
   }
   if (o.kind === 'os' && y0 < 0.05) {
@@ -495,7 +505,10 @@ function addDoorLeaf(d, mat = 'walnut', hh = null, thick = 0.04, catFlap = false
   }
   return anim({ kind: 'door', meshes, speed: 0.9, apply: (t) => { piv.rotation.y = -(angC + dA * t); } });
 }
-for (const d of M.doors) if (!d.ext) addDoorLeaf(d);
+// Petr: room doors open toward you into the corridor (spíž, technická, prádelna, pokoje, WC/sklad 2.NP …). The plan arcs mostly swing
+// into the rooms; mirror those across the wall. Kept as drawn: 1.11 / 1.12 (already into the corridor) and šatna 2.08 (from the bedroom).
+const swingKeep = (d) => (d.y < 1 && Math.abs(d.h[0] - 8.02) < 0.05) || Math.abs(d.h[0] - 8.2225) < 0.05;
+for (const d of M.doors) if (!d.ext) addDoorLeaf(swingKeep(d) ? d : { ...d, o: [2 * d.h[0] - d.o[0], 2 * d.h[1] - d.o[1]] });
 
 // ---------------------------------------------------------------- stairs (steel stringers, oak treads, no risers)
 {
@@ -535,13 +548,13 @@ function railing(a, b, y0, h = 1.0, grp = 'n2') {
   const g = quadGeo([a[0], y0 + 0.05, a[1]], [b[0], y0 + 0.05, b[1]], [b[0], y0 + h - 0.05, b[1]], [a[0], y0 + h - 0.05, a[1]]);
   const m = addMesh(g, MAT.railmesh, grp, { cast: true }); return m;
 }
-// gallery 2.05 → void: the wall plane continues above a lintel at the O18 head (FL2 + 2.15, Petr), the gallery sits recessed below it.
-// Near the eave the roof itself is lower than the lintel, so the wall only exists where the roof rises above it.
+// attic closure above the 2.NP flat ceiling (5.90) toward the void: the wall face x 13.65 runs straight up to the roof over the
+// gallery 2.05 and the bedroom 2.09. Below the flat ceiling the gallery stays open (no lintel band above the railing, Petr).
 {
-  const xF = 13.65, t = 0.125, yL = C.FL2 + 2.15, zE = 5.22, zS = (yL - roofIn(0)) / (roofIn(C.ZR) - roofIn(0)) * C.ZR;   // roofIn is linear up to the ridge
-  const sh = new THREE.Shape(); sh.moveTo(zS, yL); sh.lineTo(zE, yL); sh.lineTo(zE, roofIn(zE) + 0.03); sh.lineTo(C.ZR, roofIn(C.ZR) + 0.03); sh.lineTo(zS, yL + 0.001);
+  const xF = 13.65, t = 0.125, y0 = C.CEIL2, [za, zb] = C.ZFLAT;
+  const sh = new THREE.Shape(); sh.moveTo(za, y0); sh.lineTo(zb, y0); sh.lineTo(C.ZR, roofIn(C.ZR) + 0.03); sh.lineTo(za, y0 + 0.001);
   const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(xF, 0, 0);
-  addMesh(g, 'plaster', 'n2');
+  addMesh(g, 'plaster', 'roofin', { collide: false });
 }
 // railing inside the gallery opening, from the 2.09 partition (z 5.22) to where the 1 m rail meets the sloped ceiling;
 // below that the mesh continues as a wedge under the roof down to the eave
@@ -552,15 +565,20 @@ function railing(a, b, y0, h = 1.0, grp = 'n2') {
     new THREE.Vector3(x, C.FL2 + 0.05, zLow), new THREE.Vector3(x, C.FL2 + 0.96, zTop), new THREE.Vector3(x, Math.max(C.FL2 + 0.06, roofIn(zLow) - 0.02), zLow)]), MAT.railmesh, 'n2', { cast: true });
   beam('steel_black', 'n2', [x, zLow], [x, zTop], 0.04, C.FL2, C.FL2 + 0.04);
 }
-railing([7.07, 3.94], [8.02, 3.94], C.FL2);
-// stair inner guard (between flights)
-// sloped guard in the gap between the flights, along the upper flight only (the landing stays free to walk across)
-{ const S = M.stair, L = S.landing, x = 7.02, h = 0.95, za = L.z1 + 0.02, zb = S.left.z_start + S.left.n * S.tread, ya = L.y, yb = C.FL2;
-  const len = Math.hypot(zb - za, yb - ya), ang = Math.atan2(yb - ya, zb - za);
-  const top = new THREE.BoxGeometry(0.04, 0.04, len); top.rotateX(-ang); top.translate(x, (ya + yb) / 2 + h - 0.02, (za + zb) / 2); addMesh(top, 'steel_black', 'n1');
-  for (const t of [0, 0.5, 1]) addBox('steel_black', 'n1', 0.04, h, 0.04, x, ya + (yb - ya) * t + h / 2, za + (zb - za) * t, 0, {});
-  addMesh(quadGeo([x, ya + 0.05, za], [x, yb + 0.05, zb], [x, yb + h - 0.05, zb], [x, ya + h - 0.05, za]), MAT.railmesh, 'n1', { cast: true }); }
-
+railing([6.995, 3.94], [8.02, 3.94], C.FL2);   // stairhole barrier, joined to the upper stair guard
+// stair inner guards (between the flights, Petr): sloped steel + mesh along the lower flight and along the upper flight, the landing stays
+// free to walk across. The upper guard rises to the 2.NP barrier height at the stairhole edge and meets the barrier's end post there.
+function stairGuard(x, za, ya, zb, yb, h0, h1) {
+  const len = Math.hypot(zb - za, yb + h1 - ya - h0), ang = Math.atan2(yb + h1 - ya - h0, zb - za);
+  const g = new THREE.BoxGeometry(0.04, 0.04, len); g.rotateX(-ang); g.translate(x, (ya + yb + h0 + h1) / 2 - 0.02, (za + zb) / 2); addMesh(g, 'steel_black', 'n1');
+  for (const t of [0, 0.5, 1]) { const y = ya + (yb - ya) * t, hh = h0 + (h1 - h0) * t; addBox('steel_black', 'n1', 0.04, hh, 0.04, x, y + hh / 2, za + (zb - za) * t, 0, {}); }
+  addMesh(quadGeo([x, ya + 0.05, za], [x, yb + 0.05, zb], [x, yb + h1 - 0.05, zb], [x, ya + h0 - 0.05, za]), MAT.railmesh, 'n1', { cast: true });
+}
+{ const S = M.stair, L = S.landing, zEdge = 3.94, h = 0.95;
+  stairGuard(7.045, S.right.z_start, 0, L.z1, L.y, h, h);                                         // lower flight
+  const za = L.z1 + 0.02, zt = S.left.z_start + S.left.n * S.tread, yAt = (z) => L.y + (C.FL2 - L.y) * (z - za) / (zt - za);
+  stairGuard(6.995, za, L.y, zEdge, yAt(zEdge), h, C.FL2 + 1.0 - yAt(zEdge));                   // upper flight → barrier
+}
 // ---------------------------------------------------------------- terrace, pergola, carport
 {
   const T = M.terrace; addBox('deck', 'outdoor', T.x1 - T.x0, 0.05, T.z1 - T.z0, (T.x0 + T.x1) / 2, -0.04, (T.z0 + T.z1) / 2);
@@ -683,8 +701,15 @@ function terrainH(x, z) {
   for (const y of [0.35, 1.25]) for (const [za, zb] of [[zA, gt.z0], [gt.z1, zB]]) laths.push(boxGeo(0.07, 0.05, zb - za, x + 0.055, y, (za + zb) / 2));
   for (const z of [zA, bk.z0, bk.z1, gt.z0, gt.z1, (gt.z1 + zB) / 2, zB]) gp.push(boxGeo(0.05, 1.5, 0.05, x + 0.1, 0.75, z));
   addMesh(mergeGeometries(laths), 'lath', 'site'); addMesh(mergeGeometries(gp), 'steel_grey', 'site');
-  const gate = addMesh(mergeGeometries([...gateL, boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 0.12, (gt.z0 + gt.z1) / 2), boxGeo(0.05, 0.05, gt.z1 - gt.z0, x - 0.05, 1.45, (gt.z0 + gt.z1) / 2)]), 'lath', 'gate'); gate.name = 'gate';
-  { const L = gt.z1 - gt.z0 + 0.05; GATE = anim({ kind: 'gate', key: 'gate', meshes: [gate], speed: 0.22, apply: (t) => gate.position.set(-0.09 * Math.min(1, t * 6), 0, L * t) }); }
+  // gate: rails on the garden side like the rest of the fence; opening it steps back into the garden and slides south behind the fence (Petr)
+  const gate = addMesh(mergeGeometries([...gateL, ...[0.35, 1.25].map(y => boxGeo(0.07, 0.05, gt.z1 - gt.z0, x + 0.055, y, (gt.z0 + gt.z1) / 2))]), 'lath', 'gate'); gate.name = 'gate';
+  { const L = gt.z1 - gt.z0 + 0.05; GATE = anim({ kind: 'gate', key: 'gate', meshes: [gate], speed: 0.22, apply: (t) => gate.position.set(0.20 * Math.min(1, t * 6), 0, L * Math.max(0, (t - 1 / 6) * 6 / 5)) }); }
+  // studna v rohu pozemku u ulice: betonová skruž Ø 1 m, stěna 100 mm (Petr)
+  { const wx = 1.15, wz = 17.45, y = terrainH(wx, wz), ring = new THREE.CylinderGeometry(0.5, 0.5, 0.55, 40, 1, true), inn = new THREE.CylinderGeometry(0.4, 0.4, 0.55, 40, 1, true);
+    ring.translate(wx, y + 0.225, wz); inn.translate(wx, y + 0.225, wz);
+    const top = new THREE.RingGeometry(0.4, 0.5, 40); top.rotateX(-Math.PI / 2); top.translate(wx, y + 0.5, wz);
+    addMesh(mergeGeometries([ring, inn, top].map(g => g.index ? g.toNonIndexed() : g)), 'concrete_ext', 'site');
+    const wtr = new THREE.CircleGeometry(0.4, 32); wtr.rotateX(-Math.PI / 2); wtr.translate(wx, y - 0.25, wz); addMesh(wtr, 'water', 'site', { collide: false, cast: false }); }
   // elektroměrový pilíř (cihla) at the fence
   // elektroměrová dvojskříňka in the fence line between branka and gate (photo + TZ: zděný pilíř, příprava pro FVE)
   { const z0 = bk.z1 + 0.05, z1 = gt.z0 - 0.05, zc = (z0 + z1) / 2;
@@ -768,7 +793,7 @@ for (const [x, z] of [[8, -12], [30, -6], [40, -10], [-30, 2], [30, 24], [55, 26
 // existing garage (situace C.1, 28,9 m²) – plain mass, flat roof
 addBox('neigh_wall', 'site', 22.12 - 16.55, 2.6, 18.2 - 12.94, (16.55 + 22.12) / 2, 1.2, (12.94 + 18.2) / 2);
 addBox('flashing', 'site', 22.12 - 16.55 + 0.1, 0.08, 18.2 - 12.94 + 0.1, (16.55 + 22.12) / 2, 2.54, (12.94 + 18.2) / 2);
-addBox('steel_grey', 'site', 0.04, 2.0, 2.6, 22.14, 1.0, 15.6);   // garage door (west side unknown – shown on the garden side)
+addBox('steel_grey', 'site', 0.04, 2.0, 2.6, 16.53, 1.0, 15.6);   // garage door faces the street / gravel drive (west), Petr
 
 // ---------------------------------------------------------------- furniture (kitchen 1.10 + bathroom 2.04 from designer renders)
 function roundedBoxGeo(w, h, d, r, roundSide = 1) {
@@ -828,27 +853,15 @@ function roundedBoxGeo(w, h, d, r, roundSide = 1) {
   addBox('steel_black', F, 0.52, 0.006, 0.78, 12.99, 0.924, 6.18);                                 // induction hob, centre of the island
   addBox('steel_black', F, 0.01, 0.60, 0.60, ix0 - 0.002, 0.42, 6.18, 0, { collide: false });          // built-in oven under the hob
   addBox('chrome_black', F, 0.03, 0.02, 0.45, ix0 - 0.02, 0.68, 6.18, 0, { collide: false });
-  addBox('sdk', F, 0.9, 0.04, 0.5, 12.99, C.CEIL1 - 0.02, 6.18); addBox('steel_grey', F, 0.86, 0.005, 0.46, 12.99, C.CEIL1 - 0.042, 6.18, 0, { collide: false });                     // ceiling-flush island hood
+  addBox('steel_grey', F, 0.09, 0.004, 0.70, 12.99 + 0.31, 0.926, 6.18, 0, { collide: false });     // downdraft extraction slot behind the hob (no ceiling hood, Petr)
+  for (let i = 0; i < 12; i++) addBox('steel_black', F, 0.07, 0.002, 0.012, 12.99 + 0.31, 0.929, 6.18 - 0.33 + i * 0.06, 0, { collide: false });
   // bar stools (shell seat, thin black legs, footrest) – render
   for (const z of [5.32, 5.92, 6.51, 7.13]) {
     const seat = new THREE.SphereGeometry(0.22, 20, 10, 0, Math.PI * 2, Math.PI * 0.62, Math.PI * 0.38); seat.scale(1, 0.55, 1); seat.translate(13.98, 0.86, z); addMesh(seat, 'stool_shell', F);
     for (const [dx, dz] of [[0.15, 0.15], [-0.15, 0.15], [0.15, -0.15], [-0.15, -0.15]]) { const lg = new THREE.CylinderGeometry(0.008, 0.008, 0.80, 6); lg.rotateZ(-dx * 0.35); lg.rotateX(dz * 0.35); lg.translate(13.98 + dx * 0.85, 0.40, z + dz * 0.85); addMesh(lg, 'steel_black', F); }
     const ring = new THREE.TorusGeometry(0.15, 0.006, 6, 24); ring.rotateX(Math.PI / 2); ring.translate(13.98, 0.30, z); addMesh(ring, 'steel_black', F, { collide: false });
   }
-  // bathroom 2.04: bath under roof window O13 (with the reveal done properly), WC, basin, shower 900×900
-  const y = C.FL2;
-  { const g = roundedBoxGeo(1.70, 0.58, 0.72, 0.30, 1); g.translate(8.25 + 0.85, y, 1.42 + 0.36); addMesh(g, 'ceramic', F); }
-  addBox('ceramic_in', F, 1.50, 0.004, 0.54, 9.05, y + 0.583, 1.78, 0, { collide: false });
-  addBox('ceramic', F, 0.38, 0.40, 0.55, 10.39, y + 0.40, 1.73);                         // WC (wall hung)
-  addBox('microcement', F, 0.90, 1.20, 0.18, 10.39, y + 0.60, 1.49);                     // install. wall v=1200
-  addBox('walnut', F, 0.48, 0.30, 0.80, 10.75, y + 0.70, 2.64);                          // walnut vanity
-  addBox('ceramic', F, 0.40, 0.12, 0.40, 10.75, y + 0.91, 2.64);                         // vessel basin
-  addBox('chrome_black', F, 0.18, 0.03, 0.03, 10.92, y + 1.05, 2.64);
-  addBox('walnut', F, 0.40, 2.20, 1.45, 8.35, y + 1.10, 3.25);                           // tall cabinet (plan, west wall)
-  // shower 900×900, quarter-round glass (render)
-  addBox('microcement', F, 0.90, 0.03, 0.90, 10.55, y + 0.015, 3.54);
-  { const g = new THREE.CylinderGeometry(0.88, 0.88, 1.95, 24, 1, true, Math.PI, Math.PI / 2); g.translate(10.996, y + 1.0, 3.99); addMesh(g, 'glass', F, { cast: false }); }
-  addBox('chrome_black', F, 0.02, 0.02, 0.30, 10.98, y + 2.05, 3.60);
+  // (bathroom 2.04 moved to the room furniture block below, after the designer's layout)
 }
 
 // ---------------------------------------------------------------- lights
@@ -859,18 +872,19 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 sun.target.position.set(10, 0, 6); scene.add(sun, sun.target);
 const roomLights = [];
 for (const r of M.rooms) {
-  if (r.id === '2.07') continue;
+  if (r.id === '2.07' || r.id === '1.05') continue;   // 1.05: the label point is in the open stairwell, a ceiling lamp there floated in the air
   const yC = r.id === '1.01' ? 2.42 - 0.25 : r.y === 0 ? C.CEIL1 - 0.25 : Math.min(C.CEIL2, 5.6) - 0.25;
   const pendant = r.id === '1.09';
+  const rx = pendant ? 15.8 : r.x, rz = pendant ? 6.2 : r.z;   // the 1.09 pendant hangs over the dining table
   const yL = pendant ? 2.45 : yC;
-  const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.position.set(r.x, yL, r.z); G.lights.add(l); roomLights.push(l);
+  const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.position.set(rx, yL, rz); G.lights.add(l); roomLights.push(l);
   const grpL = r.y === 0 ? (pendant ? 'n1' : 'slab') : 'roofin';
   if (pendant) {
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.22, 24, 1, true), MAT.steel_black); lamp.position.set(r.x, yL + 0.12, r.z); G.n1.add(lamp);
-    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, roofIn(r.z) - yL - 0.2, 4), MAT.steel_black); cable.position.set(r.x, (roofIn(r.z) + yL) / 2, r.z); G.n1.add(cable);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), MAT.lampOn); bulb.position.set(r.x, yL + 0.04, r.z); G.n1.add(bulb);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.22, 24, 1, true), MAT.steel_black); lamp.position.set(rx, yL + 0.12, rz); G.n1.add(lamp);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, roofIn(rz) - yL - 0.2, 4), MAT.steel_black); cable.position.set(rx, (roofIn(rz) + yL) / 2, rz); G.n1.add(cable);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), MAT.lampOn); bulb.position.set(rx, yL + 0.04, rz); G.n1.add(bulb);
   } else {
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), MAT.lampOn); lamp.position.set(r.x, yC + 0.22, r.z); G[grpL].add(lamp);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), MAT.lampOn); lamp.position.set(rx, yC + 0.22, rz); G[grpL].add(lamp);
   }
 }
 const extLights = [];
@@ -1658,6 +1672,191 @@ let aeMeasured = 0;
     addMesh(g, 'rug', F, { collide: false, cast: false }); }
 }
 
+// ---------------------------------------------------------------- furniture in the other rooms (Petr 2026-12-04: "nastřel random nábytek")
+// dining 1.09, study 1.03, guest room 1.04, WC 1.11 / 2.02, bathrooms 1.12 / 2.04 (designer's layout), kids' rooms 2.01 / 2.06,
+// walk-in wardrobe 2.08, bedroom 2.09, bookcase along the bathroom wall of the gallery 2.05 + chaise under the roof window, attic hatch
+std('lacquer', { color: 0xeeece7, roughness: 0.45 });
+std('linen', { color: 0xf2efe9, roughness: 1.0 });
+std('throw', { color: 0x8f7b66, roughness: 1.0 });
+std('wool_rug', { color: 0xd7d1c8, map: TEX.rug, roughness: 1.0 }); MAT.wool_rug.userData.ownUV = true;
+std('mirror', { color: 0xe4e8ea, roughness: 0.02, metalness: 1.0 });
+const BOOKC = [0x7a2e26, 0x2f4b63, 0xc9b48a, 0x3f5a3c, 0x1f1f22, 0xd8d2c4, 0x9a6a3a, 0x5b4a6e];
+BOOKC.forEach((c, i) => std('book' + i, { color: c, roughness: 0.85 }));
+{
+  const F = 'furn', y2 = C.FL2, ceilAt = (z) => Math.min(C.CEIL2, roofIn(z));
+  const B = (m, x0, x1, y0, y1, z0, z1, o) => addBox(m, F, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, 0, o);
+  const NC = { collide: false };
+  const legs = (x0, x1, z0, z1, y0, y1, r = 0.018, ins = 0.05, m = 'steel_black') => { for (const x of [x0 + ins, x1 - ins]) for (const z of [z0 + ins, z1 - ins]) B(m, x - r, x + r, y0, y1, z - r, z + r, NC); };
+  const table = (x0, x1, z0, z1, y, h = 0.75, top = 'walnut') => { B(top, x0, x1, y + h - 0.035, y + h, z0, z1); legs(x0, x1, z0, z1, y, y + h - 0.035, 0.02, 0.07); };
+  // chair looking along (dx, dz)
+  const chair = (x, z, y, dx, dz, m = 'fabric_dark') => {
+    B(m, x - 0.22, x + 0.22, y + 0.42, y + 0.47, z - 0.22, z + 0.22); legs(x - 0.22, x + 0.22, z - 0.22, z + 0.22, y, y + 0.42, 0.013, 0.03);
+    const bx = x - dx * 0.205, bz = z - dz * 0.205;
+    if (Math.abs(dx) > Math.abs(dz)) B(m, bx - 0.02, bx + 0.02, y + 0.47, y + 0.88, z - 0.21, z + 0.21, NC); else B(m, x - 0.21, x + 0.21, y + 0.47, y + 0.88, bz - 0.02, bz + 0.02, NC);
+  };
+  const officeChair = (x, z, y, dx, dz) => {
+    B('fabric_dark', x - 0.24, x + 0.24, y + 0.44, y + 0.52, z - 0.24, z + 0.24, NC);
+    addMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.40, 8).translate(x, y + 0.24, z), 'chrome_black', F, NC);
+    addMesh(new THREE.CylinderGeometry(0.30, 0.30, 0.03, 5).translate(x, y + 0.05, z), 'chrome_black', F, NC);
+    const bx = x - dx * 0.24, bz = z - dz * 0.24;
+    if (Math.abs(dx) > Math.abs(dz)) B('fabric_dark', bx - 0.025, bx + 0.025, y + 0.58, y + 1.05, z - 0.22, z + 0.22, NC); else B('fabric_dark', x - 0.22, x + 0.22, y + 0.58, y + 1.05, bz - 0.025, bz + 0.025, NC);
+  };
+  // wardrobe / cabinet: carcass + door seams on the front ('x+','x-','z+','z-' = direction the front faces)
+  const cabinet = (x0, x1, y0, y1, z0, z1, front, m = 'lacquer', doorW = 0.5) => {
+    B(m, x0, x1, y0 + 0.06, y1, z0, z1); B('steel_black', x0 + 0.02, x1 - 0.02, y0, y0 + 0.06, z0 + 0.02, z1 - 0.02, NC);
+    const alongX = front[0] === 'z', a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1, n = Math.max(1, Math.round((a1 - a0) / doorW));
+    const f = front === 'x+' ? x1 : front === 'x-' ? x0 : front === 'z+' ? z1 : z0, s = front[1] === '+' ? 1 : -1;
+    for (let i = 1; i < n; i++) { const a = a0 + (a1 - a0) * i / n;
+      if (alongX) B('steel_black', a - 0.002, a + 0.002, y0 + 0.08, y1 - 0.02, f + s * 0.001 - 0.002, f + s * 0.001 + 0.002, NC);
+      else B('steel_black', f + s * 0.001 - 0.002, f + s * 0.001 + 0.002, y0 + 0.08, y1 - 0.02, a - 0.002, a + 0.002, NC); }
+  };
+  // bed: head side 'x-','x+','z-','z+'; frame, mattress, duvet, pillows, headboard (hb = headboard height above the floor)
+  const bed = (x0, x1, z0, z1, y, head, hb = 0.95, frame = 'fabric_dark') => {
+    B(frame, x0, x1, y + 0.08, y + 0.32, z0, z1); legs(x0, x1, z0, z1, y, y + 0.08, 0.025, 0.08, 'walnut');
+    B('linen', x0 + 0.03, x1 - 0.03, y + 0.32, y + 0.52, z0 + 0.03, z1 - 0.03, NC);
+    const alongX = head[0] === 'x', s = head[1] === '+' ? 1 : -1, L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0;
+    const pt = (u, v) => alongX ? [s > 0 ? x1 - u : x0 + u, z0 + v] : [x0 + v, s > 0 ? z1 - u : z0 + u];   // u from the head, v across
+    const rect = (m, u0, u1, v0, v1, ya, yb) => { const [ax, az] = pt(u0, v0), [bx, bz] = pt(u1, v1); B(m, Math.min(ax, bx), Math.max(ax, bx), ya, yb, Math.min(az, bz), Math.max(az, bz), NC); };
+    rect('throw', 0.62, L - 0.02, -0.01, W + 0.01, y + 0.52, y + 0.58);                       // duvet
+    rect('linen', L - 0.55, L - 0.02, -0.015, W + 0.015, y + 0.585, y + 0.60);               // folded top sheet at the foot
+    const np = W > 1.2 ? 2 : 1; for (let i = 0; i < np; i++) rect('linen', 0.08, 0.50, 0.06 + i * (W - 0.12) / np, (i + 1) * (W - 0.12) / np + 0.02, y + 0.52, y + 0.66);
+    rect(frame, -0.07, 0.0, 0, W, y + 0.08, y + hb);                                          // headboard
+  };
+  const rug = (x0, x1, z0, z1, y, m = 'rug') => { const g = new THREE.BoxGeometry(x1 - x0, 0.012, z1 - z0); const uv = g.attributes.uv; g.translate((x0 + x1) / 2, y + 0.006, (z0 + z1) / 2); addMesh(g, m, F, { collide: false, cast: false }); };
+  const armchair = (x, z, y, dx, dz, m = 'sofa') => {
+    const w = 0.42; B(m, x - w, x + w, y + 0.10, y + 0.42, z - w, z + w);
+    const bx = x - dx * (w - 0.09), bz = z - dz * (w - 0.09);
+    if (Math.abs(dx) > Math.abs(dz)) { B(m, bx - 0.09, bx + 0.09, y + 0.42, y + 0.82, z - w, z + w, NC); for (const s of [-1, 1]) B(m, x - w, x + w, y + 0.42, y + 0.60, z + s * (w - 0.07) - 0.07, z + s * (w - 0.07) + 0.07, NC); }
+    else { B(m, x - w, x + w, y + 0.42, y + 0.82, bz - 0.09, bz + 0.09, NC); for (const s of [-1, 1]) B(m, x + s * (w - 0.07) - 0.07, x + s * (w - 0.07) + 0.07, y + 0.42, y + 0.60, z - w, z + w, NC); }
+    legs(x - w, x + w, z - w, z + w, y, y + 0.10, 0.015, 0.05);
+  };
+  const floorLamp = (x, z, y, h = 1.55) => { addMesh(new THREE.CylinderGeometry(0.012, 0.012, h, 6).translate(x, y + h / 2, z), 'steel_black', F, NC); addMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 20).translate(x, y + 0.01, z), 'steel_black', F, NC);
+    addMesh(new THREE.CylinderGeometry(0.10, 0.17, 0.22, 24, 1, true).translate(x, y + h, z), 'linen', F, NC); };
+  // books along a shelf: from a0 to a1 along X (alongX) or Z, standing on yb, max height hmax(a), depth from the back face
+  const books = {}; const book = (i, g) => (books[i] = books[i] || []).push(g);
+  const fillBooks = (alongX, a0, a1, yb, hmax, back, dir, depth = 0.22) => {
+    for (let a = a0 + 0.01; a < a1 - 0.03;) {
+      if (rnd() < 0.07) { a += 0.05 + rnd() * 0.12; continue; }   // gaps
+      const t = 0.018 + rnd() * 0.035, h = Math.min(hmax(a + t) - 0.015, 0.17 + rnd() * 0.15), d = depth - rnd() * 0.05;
+      if (h < 0.12 || a + t > a1) { a += t; continue; }
+      const c = back + dir * d / 2;
+      book(Math.floor(rnd() * BOOKC.length), alongX ? boxGeo(t - 0.002, h, d, a + t / 2, yb + h / 2, c) : boxGeo(d, h, t - 0.002, c, yb + h / 2, a + t / 2));
+      a += t;
+    }
+  };
+  // open bookcase (dividers + shelves, books) against a wall; top follows topAt(a) (sloped ceiling)
+  const bookcase = (alongX, a0, a1, wall, dir, y, depth, topAt, bay = 0.8, step = 0.37, m = 'lacquer') => {
+    const nb = Math.max(1, Math.round((a1 - a0) / bay)), w = 0.022;
+    const P2 = (a, yy0, yy1, aa, d0, d1) => alongX ? B(m, a - aa / 2, a + aa / 2, yy0, yy1, Math.min(wall + dir * d0, wall + dir * d1), Math.max(wall + dir * d0, wall + dir * d1), NC)
+                                                  : B(m, Math.min(wall + dir * d0, wall + dir * d1), Math.max(wall + dir * d0, wall + dir * d1), yy0, yy1, a - aa / 2, a + aa / 2, NC);
+    for (let i = 0; i <= nb; i++) { const a = a0 + (a1 - a0) * i / nb, t = Math.min(topAt(a - w), topAt(a + w)); if (t > y + 0.1) P2(a, y, t, w, 0, depth); }
+    for (let yy = y; yy < y + 3; yy += step) {
+      // shelf board where the ceiling is above it
+      let s0 = null; const seg = [];
+      for (let a = a0; a <= a1 + 1e-6; a += 0.01) { const ok = topAt(a) > yy + 0.06; if (ok && s0 === null) s0 = a; if ((!ok || a > a1 - 0.005) && s0 !== null) { seg.push([s0, Math.min(a, a1)]); s0 = null; } }
+      for (const [b0, b1] of seg) { if (b1 - b0 < 0.1) continue; P2((b0 + b1) / 2, yy, yy + 0.022, b1 - b0, 0, depth);
+        for (let i = 0; i < nb; i++) { const c0 = Math.max(b0, a0 + (a1 - a0) * i / nb + w / 2), c1 = Math.min(b1, a0 + (a1 - a0) * (i + 1) / nb - w / 2); if (c1 - c0 > 0.1 && rnd() < 0.88) fillBooks(alongX, c0, c1, yy + 0.022, (a) => Math.min(yy + step, topAt(a)) - yy - 0.022, wall, dir); } }
+      if (!seg.length) break;
+    }
+  };
+  seed = 4242;
+
+  // ---------- 1.09 dining: walnut table 1.0 × 2.4 m, 8 chairs, pendant above
+  table(15.3, 16.3, 5.0, 7.4, 0, 0.75);
+  for (const z of [5.5, 6.2, 6.9]) { chair(14.93, z, 0, 1, 0); chair(16.67, z, 0, -1, 0); }
+  chair(15.8, 4.63, 0, 0, 1); chair(15.8, 7.77, 0, 0, -1);
+
+  // ---------- 1.03 study: desk under the west window O09b, office chair, bookcase along the north wall, reading corner
+  table(0.68, 1.45, 5.55, 7.25, 0, 0.75);
+  officeChair(1.80, 6.40, 0, -1, 0);
+  B('tv', 0.75, 0.78, 0.95, 1.30, 6.05, 6.65, NC); B('steel_black', 0.80, 0.84, 0.75, 0.95, 6.33, 6.37, NC);   // monitor
+  bookcase(true, 1.0, 4.6, 4.76, 1, 0, 0.36, () => 2.10, 0.9);
+  armchair(4.75, 8.15, 0, -0.7, -0.7); floorLamp(5.35, 8.50, 0); rug(1.9, 4.4, 5.9, 8.0, 0, 'wool_rug');
+
+  // ---------- 1.04 guest room: double bed (head north), nightstands, wardrobe on the east wall, armchair at the window
+  bed(2.2, 3.8, 0.72, 2.74, 0, 'z-', 1.05);
+  for (const x0 of [1.62, 3.88]) B('walnut', x0, x0 + 0.48, 0, 0.50, 0.70, 1.12);
+  cabinet(5.12, 5.72, 0, 2.30, 0.75, 2.85, 'x-');
+  armchair(1.25, 3.85, 0, 0.6, -0.8); floorLamp(0.85, 4.30, 0); rug(1.7, 4.3, 1.6, 3.7, 0, 'wool_rug');
+
+  // ---------- 1.11 WC: wall-hung WC on the east wall, small basin on the north wall
+  B('microcement', 9.08, 9.30, 0, 1.15, 5.0, 5.65); B('ceramic', 8.56, 9.08, 0.22, 0.42, 5.14, 5.50); B('ceramic', 8.58, 9.06, 0.42, 0.44, 5.15, 5.49, NC);
+  B('ceramic', 8.28, 8.66, 0.78, 0.90, 4.88, 5.14); B('mirror', 8.28, 8.66, 1.05, 1.65, 4.875, 4.885, NC);
+
+  // ---------- 1.12 bathroom: walk-in shower 1200 × 900 in the NE part, walnut vanity with basin on the east wall, mirror
+  B('microcement', 9.58, 10.76, 0, 0.02, 4.88, 5.77, NC);
+  addMesh(quadGeo([9.58, 0.02, 5.77], [10.25, 0.02, 5.77], [10.25, 2.0, 5.77], [9.58, 2.0, 5.77]), 'glass', F, { cast: false, collide: false });
+  B('chrome_black', 10.05, 10.35, 2.15, 2.17, 5.18, 5.48, NC);
+  B('walnut', 10.30, 10.76, 0.30, 0.82, 6.0, 6.8); B('ceramic', 10.38, 10.72, 0.82, 0.94, 6.2, 6.6); B('mirror', 10.75, 10.76, 1.05, 1.85, 6.0, 6.8, NC);
+  B('chrome_black', 10.70, 10.74, 0.98, 1.10, 6.38, 6.42, NC);
+
+  // ---------- 2.04 bathroom (designer's render): bath with a rounded corner under the roof window, quarter-round shower in the SW corner,
+  // walnut on the east wall: tall cabinet (under the slope), double vanity with square basins, bench by the door side; no WC (that is 2.02)
+  { const g = roundedBoxGeo(1.70, 0.58, 0.74, 0.30, 1); g.translate(8.16 + 0.85, y2, 1.41 + 0.37); addMesh(g, 'ceramic', F); }
+  B('ceramic_in', 8.26, 9.76, y2 + 0.581, y2 + 0.585, 1.51, 2.05, NC);
+  B('chrome_black', 9.52, 9.56, y2 + 0.58, y2 + 0.80, 1.43, 1.47, NC);
+  B('microcement', 8.15, 9.05, y2, y2 + 0.02, 3.10, 3.99, NC);
+  { const g = new THREE.CylinderGeometry(0.90, 0.90, 1.95, 28, 1, true, Math.PI / 2, Math.PI / 2); g.translate(8.145, y2 + 1.0, 3.998); addMesh(g, 'glass', F, { cast: false }); }
+  B('chrome_black', 8.15, 8.45, y2 + 2.12, y2 + 2.14, 3.55, 3.85, NC); B('chrome_black', 8.15, 8.17, y2 + 0.9, y2 + 2.12, 3.68, 3.72, NC);
+  { const z0 = 1.45, z1 = 2.25, t = (z) => Math.min(y2 + 2.1, ceilAt(z) - 0.03), sh = new THREE.Shape();
+    sh.moveTo(z0, y2 + 0.08); sh.lineTo(z1, y2 + 0.08); sh.lineTo(z1, t(z1)); sh.lineTo(z0, t(z0)); sh.lineTo(z0, y2 + 0.08);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.45, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(11.0, 0, 0); addMesh(g, 'walnut', F);
+    B('steel_black', 10.57, 10.98, y2, y2 + 0.08, z0 + 0.02, z1 - 0.02, NC); B('steel_black', 10.548, 10.552, y2 + 0.1, t(1.85) - 0.02, 1.849, 1.851, NC); }
+  for (const [z0, z1] of [[2.30, 2.92], [2.94, 3.56]]) {
+    B('walnut', 10.52, 11.0, y2 + 0.30, y2 + 0.86, z0, z1); B('steel_black', 10.54, 10.98, y2 + 0.28, y2 + 0.30, z0 + 0.02, z1 - 0.02, NC);
+    const zc = (z0 + z1) / 2; B('ceramic', 10.56, 10.94, y2 + 0.86, y2 + 0.98, zc - 0.19, zc + 0.19); B('ceramic_in', 10.60, 10.90, y2 + 0.981, y2 + 0.983, zc - 0.15, zc + 0.15, NC);
+    B('chrome_black', 10.96, 10.99, y2 + 1.02, y2 + 1.20, zc - 0.015, zc + 0.015, NC); B('chrome_black', 10.86, 10.99, y2 + 1.17, y2 + 1.20, zc - 0.015, zc + 0.015, NC);
+  }
+  B('mirror', 10.995, 11.0, y2 + 1.25, y2 + 2.10, 2.32, 3.54, NC);
+  B('walnut', 10.55, 11.0, y2, y2 + 0.45, 3.62, 3.99);
+  rug(9.35, 10.15, 3.35, 3.85, y2, 'wool_rug');
+
+  // ---------- 2.02 WC (north side next to the kids' room 2.01): wall-hung WC on an installation wall at the knee wall, small basin
+  B('microcement', 4.92, 5.62, y2, y2 + 1.05, 1.40, 1.60); B('ceramic', 5.09, 5.45, y2 + 0.22, y2 + 0.42, 1.60, 2.14); B('ceramic', 5.10, 5.44, y2 + 0.42, y2 + 0.44, 1.61, 2.13, NC);
+  B('ceramic', 5.40, 5.72, y2 + 0.78, y2 + 0.90, 2.55, 2.95); B('mirror', 5.715, 5.72, y2 + 1.05, y2 + 1.75, 2.55, 2.95, NC);
+
+  // ---------- kids' rooms 2.01 / 2.06 (mirrored about the 2.01/2.06 partition): bed under the slope, desk under the west window, wardrobe, low shelf
+  for (const [s, zw, kz] of [[1, 3.95, 1.16], [-1, 4.71, 8.16]]) {   // s = +1 for 2.01 (north room), -1 for 2.06
+    const o11 = M.windows.find(o => o.id === (s > 0 ? 'O11' : 'O10'));
+    const bz0 = s > 0 ? 1.30 : 7.02, bz1 = bz0 + 0.90;
+    bed(0.52, 2.57, bz0, bz1, y2, 'x-', 0.85, 'lacquer');
+    table(0.52, 1.12, o11.c - 0.65, o11.c + 0.65, y2, 0.75, 'walnut'); chair(1.42, o11.c, y2, -1, 0, 'stool_shell');
+    const wz0 = s > 0 ? 4.61 - 0.60 : 4.71, wz1 = wz0 + 0.60;
+    cabinet(1.80, 3.45, y2, y2 + 2.2, wz0, wz1, s > 0 ? 'z-' : 'z+');
+    const lz0 = s > 0 ? kz + 0.02 : kz - 0.32; cabinet(2.85, 4.55, y2, y2 + 0.55, lz0, lz0 + 0.30, s > 0 ? 'z+' : 'z-', 'walnut', 0.42);
+    for (let i = 0; i < 4; i++) B('book' + ((i * 3 + (s > 0 ? 1 : 2)) % 8), 3.0 + i * 0.36, 3.24 + i * 0.36, y2 + 0.55, y2 + 0.67 + 0.05 * (i % 2), lz0 + 0.05, lz0 + 0.25, NC);
+    const rc = s > 0 ? 3.0 : 6.3; { const g = new THREE.CylinderGeometry(0.75, 0.75, 0.012, 40); g.translate(2.9, y2 + 0.006, rc); addMesh(g, 'wool_rug', F, { collide: false, cast: false }); }
+  }
+
+  // ---------- 2.08 walk-in wardrobe: tall units on the west and north walls, drawers under the slope, pouf
+  cabinet(6.04, 6.64, y2, y2 + 2.05, 5.36, 7.0, 'x+');
+  cabinet(6.70, 7.95, y2, y2 + 2.20, 5.35, 5.93, 'z+');
+  cabinet(6.10, 8.0, y2, y2 + 0.80, 7.45, 7.95, 'z-', 'walnut', 0.48);
+  addMesh(new THREE.CylinderGeometry(0.25, 0.25, 0.42, 24).translate(7.25, y2 + 0.21, 6.55), 'throw', F);
+
+  // ---------- 2.09 bedroom: king bed with the head under the slope (plan), nightstands, armchair by the roof window, rug
+  bed(11.0, 12.8, 5.84, 7.84, y2, 'z+', 0.90);
+  for (const x0 of [10.45, 12.85]) { B('walnut', x0, x0 + 0.48, y2, y2 + 0.45, 7.42, 7.88); addMesh(new THREE.CylinderGeometry(0.07, 0.10, 0.22, 16).translate(x0 + 0.24, y2 + 0.56, 7.65), 'linen', F, NC); }
+  armchair(8.95, 6.95, y2, 0.7, -0.7); floorLamp(8.55, 7.45, y2, 1.25); rug(10.6, 13.2, 6.3, 7.6, y2, 'wool_rug');
+
+  // ---------- 2.05 gallery: bookcase along the whole wall shared with the bathroom (x 11.10), top follows the sloped ceiling;
+  // chaise longue under the roof window O13c, floor lamp
+  bookcase(false, 0.56, 3.96, 11.10, 1, y2, 0.32, (z) => ceilAt(z) - 0.02, 0.85, 0.36);
+  { const x0 = 11.86, x1 = 12.58, z0 = 1.25, z1 = 2.90;
+    B('sofa', x0, x1, y2 + 0.10, y2 + 0.36, z0, z1); B('sofa_cushion', x0 + 0.03, x1 - 0.03, y2 + 0.36, y2 + 0.46, z0 + 0.45, z1 - 0.02, NC);
+    { const g = new THREE.BoxGeometry(x1 - x0, 0.12, 0.62); g.rotateX(-0.85); g.translate((x0 + x1) / 2, y2 + 0.58, z0 + 0.28); addMesh(g, 'sofa_cushion', F, NC); }
+    legs(x0, x1, z0, z1, y2, y2 + 0.10, 0.015, 0.05); B('throw', x0 + 0.02, x1 - 0.02, y2 + 0.46, y2 + 0.48, z1 - 0.55, z1 - 0.15, NC);
+    floorLamp(12.85, 2.95, y2, 1.35); rug(11.6, 12.9, 1.6, 3.4, y2, 'wool_rug'); }
+
+  for (const [i, list] of Object.entries(books)) addMesh(mergeGeometries(list), 'book' + i, F, { collide: false });
+}
+// attic hatch with folding stairs (D.1.10: "Půdní schody s poklopem 600 × 1000") in the 2.03 ceiling next to the gallery
+{ const x0 = 11.90, x1 = 12.50, z0 = 4.07, z1 = 5.07, y = C.CEIL2;
+  addBox('wallcap', 'roof', x1 - x0 - 0.02, 0.02, z1 - z0 - 0.02, (x0 + x1) / 2, y - 0.012, (z0 + z1) / 2, 0, { collide: false });
+  for (const [sx, sz, cx, cz] of [[x1 - x0 + 0.04, 0.012, (x0 + x1) / 2, z0 - 0.006], [x1 - x0 + 0.04, 0.012, (x0 + x1) / 2, z1 + 0.006], [0.012, z1 - z0, x0 - 0.006, (z0 + z1) / 2], [0.012, z1 - z0, x1 + 0.006, (z0 + z1) / 2]])
+    addBox('steel_grey', 'roof', sx, 0.006, sz, cx, y - 0.004, cz, 0, { collide: false });
+  addBox('chrome_black', 'roof', 0.05, 0.03, 0.012, (x0 + x1) / 2, y - 0.035, z1 - 0.10, 0, { collide: false }); }
+
 function mergeStatic() {
   const skipGroups = new Set(['blinds', 'gate', 'labels', 'lights', 'portal', 'doors1', 'doors2', 'curt']);
   const keepNames = new Set(['terrain', 'roof|roof', 'pergolaRoof', 'stairs']);
@@ -1732,7 +1931,7 @@ window.__api = {
   walkAt: (x, z, lx, ly, lz, fy = 0) => { setMode('walk'); walk.pos.set(x, groundAt(new THREE.Vector3(x, fy + 0.3, z), 0.6) ?? fy, z); walk.yaw = Math.atan2(lx - x, lz - z); walk.pitch = Math.atan2(ly - walk.pos.y - 1.62, Math.hypot(lx - x, lz - z)); applyWalk(); moved(); },
   bench: (n = 60) => { const t0 = performance.now(); for (let i = 0; i < n; i++) { orbit.theta += 0.02; applyOrbit(); renderer.render(scene, camera); } const gl = renderer.getContext(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const ms = (performance.now() - t0) / n; let me = 0, li = 0; scene.traverse(o => { if (o.isMesh) me++; if (o.isLight) li++; }); return { msPerFrame: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, meshes: me, lights: li, programs: renderer.info.programs.length }; },
   walkSim: (legs) => { setMode('walk'); for (const [tx, tz] of legs) { for (let i = 0; i < 400; i++) { const dx = tx - walk.pos.x, dz = tz - walk.pos.z, L = Math.hypot(dx, dz); if (L < 0.05) break; walk.yaw = Math.atan2(dx, dz); stepWalk(new THREE.Vector3(dx / L * 0.03, 0, dz / L * 0.03)); const g = groundAt(walk.pos, 0.45); if (g !== null && g < walk.pos.y) walk.pos.y = g; } } applyWalk(); moved(); return [+walk.pos.x.toFixed(2), +walk.pos.y.toFixed(2), +walk.pos.z.toFixed(2)]; },
-  pick: (x, y, z, dx, dy, dz) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()); r.far = 8; const out = []; scene.traverse(o => { if (o.isMesh && o.visible) for (const h of r.intersectObject(o, false)) out.push({ d: +h.distance.toFixed(2), m: Object.keys(MAT).find(k => MAT[k] === o.material) || o.material.type, g: o.parent && o.parent.name, n: o.name, y: +h.point.y.toFixed(2) }); }); return out.sort((a, b) => a.d - b.d).slice(0, 12); },
+  pick: (x, y, z, dx, dy, dz) => { const r = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(dx, dy, dz).normalize()); r.far = 8; const out = []; scene.traverse(o => { if (o.isMesh && o.visible) for (const h of r.intersectObject(o, false)) out.push({ d: +h.distance.toFixed(2), m: Object.keys(MAT).find(k => MAT[k] === o.material) || o.material.type, g: o.parent && o.parent.name, n: o.name, x: +h.point.x.toFixed(2), y: +h.point.y.toFixed(2), z: +h.point.z.toFixed(2) }); }); return out.sort((a, b) => a.d - b.d).slice(0, 12); },
   ground: (x, y, z) => groundAt(new THREE.Vector3(x, y, z), 0.6),
   clear: (x, z, y = 0) => { const t = {}; let m = 9; for (const hh of [0.55, 1.25]) { collider.geometry.boundsTree.closestPointToPoint(new THREE.Vector3(x, y + hh, z), t); m = Math.min(m, t.distance); } return m; },
   openAll: (v = true) => { for (const o of ANIM) if (o.kind === 'door') { o.t = o.target = v ? 1 : 0; o.apply(ease(o.t)); } buildCollider(); moved(); },
