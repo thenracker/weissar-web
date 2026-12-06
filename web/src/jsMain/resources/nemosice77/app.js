@@ -1339,6 +1339,7 @@ async function setPhoto(on) {
     // we put the image on the canvas ourselves (once per finished sample, not after every tile), through the G-buffer denoiser below
     pt.renderToCanvas = false; pt.rasterizeScene = false;
   }
+  if (on) oidnInit();
   glassForPT(on); leavesForPT(on); ptDirty = true; moved();
 }
 // ---------------------------------------------------------------- render button: locks the controls, renders at the chosen size, offers a PNG
@@ -1379,6 +1380,7 @@ function leavesForPT(on) {
 const PT_TARGET = () => R ? R.spp : 128;
 let ptExposure = 0, ptMeasuredAt = 0, slowFrames = 0, ptFences = [], ptShown = -1;
 function showPT() {
+  if (OIDN.tex && OIDN.texGen === OIDN.gen) { DN.oidn.uniforms.tO.value = OIDN.tex; DN.oidn.uniforms.k.value = 1 / OIDN.scale; dnPass(DN.oidn, null); return; }
   if (!DN.ready) dnPrepare();
   const W = DN.a.width, H = DN.a.height, px = DN.px;
   px.set(1 / W, 1 / H);
@@ -1389,7 +1391,7 @@ function showPT() {
   // light detail survives, so it smooths hard at few samples and backs off by itself as the image converges
   // the wide passes (step ≥ 8 px, after the first three have taken out the pixel noise) get a tight light-difference stop,
   // otherwise the ~60 px kernel smears away the soft contact shadows under furniture (Petr 2026-12-06)
-  const n = Math.max(1, pt.samples), it = window.DN_IT ?? (W * H > 3e6 ? 6 : 5), sL0 = THREE.MathUtils.clamp(3 / Math.sqrt(n), 0.1, 1.2), sLw = window.DN_SLW ?? 0.12;
+  const n = Math.max(1, pt.samples), it = W * H > 3e6 ? 6 : 5, sL0 = THREE.MathUtils.clamp(3 / Math.sqrt(n), 0.1, 1.2), sLw = 0.12;
   let src = DN.a, dst = DN.b;
   for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; u.sL.value = i < 3 ? sL0 : Math.min(sL0, sLw); dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
   DN.final.uniforms.tIrr.value = src.texture;
@@ -1444,6 +1446,12 @@ function dnPass(mat, target) { dnMesh.material = mat; renderer.setRenderTarget(t
       }
       gl_FragColor = ws > 1e-6 ? vec4(sum / ws, vs / (ws * ws)) : c;
     }`);
+  DN.oidn = q({ tO: { value: null }, k: { value: 1 } },
+    `uniform sampler2D tO; uniform float k; varying vec2 vUv;
+    void main() { gl_FragColor = vec4(max(texture2D(tO, vUv).rgb, vec3(0.)) * k, 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`, true);
   DN.final = q({ tIrr: { value: null }, tAlb: { value: null }, tND: { value: null }, tPT: { value: null } },
     `uniform sampler2D tIrr, tAlb, tND, tPT; varying vec2 vUv;
     void main() { vec3 c = texture2D(tND, vUv).a > 0. ? texture2D(tIrr, vUv).rgb * max(texture2D(tAlb, vUv).rgb, vec3(0.03)) : texture2D(tPT, vUv).rgb;
@@ -1451,6 +1459,82 @@ function dnPass(mat, target) { dnMesh.material = mat; renderer.setRenderTarget(t
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`, true);
+}
+// ---------------------------------------------------------------- AI denoiser: Intel Open Image Denoise (oidn-web, WebGPU)
+// The path tracer is a Monte-Carlo estimate: noise only falls with √samples, and a room lit just by the sky through the windows would need
+// thousands of samples to come out clean. OIDN (the denoiser Blender/V-Ray/Corona ship) takes colour + albedo + normal and returns a clean
+// image from a few dozen samples. It runs at sample milestones; until the first result (and without WebGPU) the à-trous filter below is shown.
+const OIDN = { state: 'idle', unet: null, gen: 0, texGen: -1, tex: null, scale: 1, busy: false, doneAt: 0, abort: null, rt: null };
+const OIDN_MILESTONES = [16, 48, 128, 256, 512];
+async function oidnInit() {
+  if (OIDN.state !== 'idle') return;
+  if (!navigator.gpu) { OIDN.state = 'off'; return; }
+  OIDN.state = 'loading';
+  try {
+    const lib = await import('https://cdn.jsdelivr.net/npm/oidn-web@0.5.0/dist/oidn.js');
+    OIDN.unet = await lib.initUNetFromURL('https://cdn.jsdelivr.net/npm/oidn-weights@2.3.0-1/rt_hdr_alb_nrm.tza', undefined, { aux: true, hdr: true });
+    OIDN.state = 'ready'; console.log('oidn ready', OIDN.unet.getRuntimeInfo().precision);
+  } catch (e) { console.warn('oidn unavailable, keeping the à-trous filter', e); OIDN.state = 'off'; }
+}
+function oidnCancel() { OIDN.gen++; OIDN.doneAt = 0; if (OIDN.abort) { try { OIDN.abort(); } catch (e) {} } OIDN.abort = null; OIDN.busy = false; }
+function oidnMaybe(tgt) {
+  if (OIDN.state !== 'ready' || OIDN.busy || !pt) return;
+  const s = Math.floor(pt.samples);
+  const due = s >= tgt ? tgt : OIDN_MILESTONES.filter(m => m < tgt && m <= s).pop() || 0;
+  if (due > OIDN.doneAt) oidnRun(due);
+}
+// albedo + normal for the denoiser at the path tracer's resolution (glass is already hidden in photo mode, so both see what lies behind it)
+function oidnAux(w, h) {
+  const mk = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: 4, depthBuffer: true });
+  if (!OIDN.rt || OIDN.rt.alb.width !== w || OIDN.rt.alb.height !== h) { if (OIDN.rt) { OIDN.rt.alb.dispose(); OIDN.rt.nrm.dispose(); } OIDN.rt = { alb: mk(), nrm: mk() }; }
+  const bg = scene.background, fog = scene.fog, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.autoUpdate;
+  scene.background = null; scene.fog = null; renderer.shadowMap.autoUpdate = false;
+  const pass = (rt, pick, clear) => { const sw = []; scene.traverseVisible(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) { sw.push([o, o.material]); o.material = pick(o.material); } });
+    renderer.setClearColor(clear, 1); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); for (const [o, m] of sw) o.material = m; };
+  pass(OIDN.rt.nrm, () => DN.ndMat, 0x000000);
+  pass(OIDN.rt.alb, m => { let b = DN.basic.get(m); if (!b) { b = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }); DN.basic.set(m, b); }
+    b.color.copy(m.color || new THREE.Color(1, 1, 1)); if (b.map !== (m.map || null) || b.vertexColors !== !!m.vertexColors || b.alphaTest !== (m.alphaTest || 0)) { b.map = m.map || null; b.vertexColors = !!m.vertexColors; b.alphaTest = m.alphaTest || 0; b.needsUpdate = true; }
+    return b; }, 0xffffff);   // sky: albedo 1 (OIDN's advice for pixels without a surface)
+  renderer.setRenderTarget(null); scene.background = bg; scene.fog = fog; renderer.setClearColor(cc, ca); renderer.shadowMap.autoUpdate = sh;
+  const alb = new Float32Array(w * h * 4), nrm = new Float32Array(w * h * 4);
+  renderer.readRenderTargetPixels(OIDN.rt.alb, 0, 0, w, h, alb); renderer.readRenderTargetPixels(OIDN.rt.nrm, 0, 0, w, h, nrm);
+  // a single NaN (degenerate dFdx normal, MSAA-resolved edge) spreads through the U-Net's convolutions into a black blob: sanitise everything
+  const c01 = (v) => v > 0 ? (v < 1 ? v : 1) : 0;
+  for (let i = 0; i < alb.length; i += 4) {
+    alb[i] = c01(alb[i]); alb[i + 1] = c01(alb[i + 1]); alb[i + 2] = c01(alb[i + 2]); alb[i + 3] = 1;
+    let x = nrm[i], y = nrm[i + 1], z = nrm[i + 2]; const L = Math.hypot(x, y, z);
+    if (L > 1e-4 && L === L) { x /= L; y /= L; z /= L; } else x = y = z = 0;
+    nrm[i] = x * 0.5 + 0.5; nrm[i + 1] = y * 0.5 + 0.5; nrm[i + 2] = z * 0.5 + 0.5; nrm[i + 3] = 0;   // oidn-web's GPU input takes normals pre-encoded to [0,1] (its ImageData path divides by 255, OIDN remaps internally)
+  }
+  return { alb, nrm };
+}
+function oidnRun(at) {
+  const gen = OIDN.gen, w = pt.target.width, h = pt.target.height, unet = OIDN.unet, dev = unet.getDevice();
+  OIDN.busy = true;
+  const col = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(pt.target, 0, 0, w, h, col);
+  // pre-expose to display range (OIDN's HDR model expects ~1 = white) and clip fireflies the way the à-trous demodulation does
+  const scale = renderer.toneMappingExposure;
+  for (let i = 0; i < col.length; i += 4) { let r = col[i] * scale, g = col[i + 1] * scale, b = col[i + 2] * scale; const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (!(L >= 0)) { r = g = b = 0; } else if (L > 16) { const k = 16 / L; r *= k; g *= k; b *= k; } col[i] = r; col[i + 1] = g; col[i + 2] = b; col[i + 3] = 1; }
+  const { alb, nrm } = oidnAux(w, h);
+  const buf = (a) => { const b = dev.createBuffer({ size: a.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC }); dev.queue.writeBuffer(b, 0, a); return b; };
+  const bc = buf(col), ba = buf(alb), bn = buf(nrm), free = () => { bc.destroy(); ba.destroy(); bn.destroy(); };
+  const t0 = performance.now();
+  OIDN.abort = unet.tileExecute({
+    color: { data: bc, width: w, height: h }, albedo: { data: ba, width: w, height: h }, normal: { data: bn, width: w, height: h },
+    async done(out) {
+      const rb = dev.createBuffer({ size: out.data.size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
+      enc.copyBufferToBuffer(out.data, 0, rb, 0, out.data.size); dev.queue.submit([enc.finish()]);
+      await rb.mapAsync(GPUMapMode.READ); const px = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy(); free();
+      if (gen !== OIDN.gen) return;
+      if (!OIDN.tex || OIDN.tex.image.width !== w || OIDN.tex.image.height !== h) { if (OIDN.tex) OIDN.tex.dispose(); OIDN.tex = new THREE.DataTexture(px.subarray(0, w * h * 4), w, h, THREE.RGBAFormat, THREE.FloatType); OIDN.tex.minFilter = OIDN.tex.magFilter = THREE.LinearFilter; }
+      else OIDN.tex.image.data.set(px.subarray(0, w * h * 4));
+      OIDN.tex.needsUpdate = true; OIDN.texGen = gen; OIDN.scale = scale; OIDN.doneAt = at; OIDN.busy = false; OIDN.abort = null;
+      console.log('oidn', at, 'spp', w + '×' + h, Math.round(performance.now() - t0), 'ms');
+      showPT(); ptShown = Math.max(ptShown, 0); needsRender = true;
+    },
+    error(e) { console.warn('oidn failed', e); free(); if (gen === OIDN.gen) { OIDN.busy = false; OIDN.abort = null; OIDN.state = 'off'; } },
+  });
 }
 // G-buffer for the current camera at the drawing-buffer size: normal + view depth, and unlit albedo (each material drawn as MeshBasic)
 function dnPrepare() {
@@ -1596,9 +1680,9 @@ function frame(now) {
     if (ptDirty) { preparePT(); ptReset = true; }
     if (ptReset) { ptShown = -1; const ind = indoorFactor() > 0; pt.renderScale = 1;   // drawing buffer is already exactly the render size
       const px = canvas.width * canvas.height, n = Math.min(64, Math.max(1, Math.ceil(Math.sqrt(px / (ind ? 18000 : 70000))))); pt.tiles.set(n, n);    // M1 Pro, whole-frame: ~2 µs/px/sample indoors, ~0.5 outdoors → ~40 ms tiles. Small tiles cost a lot of fixed overhead each (8×8 tiles were 4× slower)
-      pt.updateCamera(); pt.reset(); DN.ready = false; ptReset = false; ptExposure = 0; ptMeasuredAt = 0; slowFrames = 0; if (R) R.t0 = 0; }
+      pt.updateCamera(); pt.reset(); oidnCancel(); DN.ready = false; ptReset = false; ptExposure = 0; ptMeasuredAt = 0; slowFrames = 0; if (R) R.t0 = 0; }
     const tgt = PT_TARGET();
-    if (pt.samples >= tgt) { if (ptShown < tgt) { showPT(); ptShown = tgt; } if (R && !R.done) { R.done = true; setRStatus(`hotovo · ${R.w} × ${R.h} · ${tgt} vzorků · ${fmtDur((performance.now() - R.t0) / 1000)}`, 1); $('#rClose').textContent = 'Zavřít'; } return; }   // finished: leave the GPU alone
+    if (pt.samples >= tgt) { if (ptShown < tgt) { showPT(); ptShown = tgt; } oidnMaybe(tgt); if (R && !R.done && OIDN.state === 'ready' && OIDN.doneAt < tgt) { setRStatus(`${R.w} × ${R.h} · ${tgt} vzorků · AI odšumění…`, 1); return; } if (R && !R.done) { R.done = true; setRStatus(`hotovo · ${R.w} × ${R.h} · ${tgt} vzorků · ${fmtDur((performance.now() - R.t0) / 1000)}`, 1); $('#rClose').textContent = 'Zavřít'; } return; }   // finished: leave the GPU alone
     // The browser happily queues unlimited GPU work, which is what froze the whole desktop. So: batches of small tiles (~7 ms GPU each),
     // a fence after each batch and at most 2 batches in flight (more tiles per batch barely helped: the fence round trip is the limit).
     const gl = renderer.getContext();
@@ -1609,6 +1693,7 @@ function frame(now) {
     // expose for the path-traced image itself (indirect light makes it brighter/darker than the raster estimate)
     for (const at of [2, 16, 100]) if (pt.samples >= at && ptMeasuredAt < at) { ptExposure = measurePT(); ptMeasuredAt = at; if (at === 2) { exposure = ptExposure; renderer.toneMappingExposure = exposure; } }
     if (pt.samples >= 1 && Math.floor(pt.samples) > ptShown) { ptShown = Math.floor(pt.samples); showPT(); }
+    oidnMaybe(tgt);
     ptFences.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush();
     if (R) { if (!R.t0 && pt.samples > 0) { R.t0 = performance.now(); R.s0 = pt.samples; }
       const s = pt.samples, el = R.t0 ? (performance.now() - R.t0) / 1000 : 0, rate = el > 3 ? (s - R.s0) / el : 0;
@@ -1955,7 +2040,7 @@ window.__api = {
     for (let i = 0; i < 3; i++) pt.renderSample(); sync(); const s0 = pt.samples, t0 = performance.now(); for (let i = 0; i < (opts.n || 8); i++) pt.renderSample(); sync();
     return { msPerSample: Math.round((performance.now() - t0) / (pt.samples - s0)), w: pt.target.width, h: pt.target.height, bounces: pt.bounces }; },
   ptStats: () => { const w = pt.target.width, h = pt.target.height, b = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(pt.target, 0, 0, w, h, b); let nan = 0, zero = 0, inf = 0; for (let i = 0; i < b.length; i += 4) { const v = b[i] + b[i + 1] + b[i + 2]; if (v !== v) nan++; else if (!isFinite(v)) inf++; else if (v === 0) zero++; } return { w, h, nan, inf, zero }; },
-  ptObj: () => pt, showPT, renderer, startRender, endRender, R: () => R,
+  ptObj: () => pt, showPT, OIDN, renderer, startRender, endRender, R: () => R,
   samples: () => pt ? pt.samples : 0, ptTiles: () => pt ? pt.tiles.x : 0, exposure: () => exposure,
   walkR: (r) => { WALK_R = r; },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
