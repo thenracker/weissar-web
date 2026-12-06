@@ -161,7 +161,7 @@ body.ready #loading { display: none; }
   <div class="sec">
     <span class="cap">Fotorealistický render</span>
     <div id="renderRow">
-      <select id="rRes" aria-label="Rozlišení renderu"><option value="800">800 × 450</option><option value="1280" selected>HD · 1280 × 720</option><option value="1920">Full HD · 1920 × 1080</option><option value="screen">Celý displej</option></select>
+      <select id="rRes" aria-label="Rozlišení renderu"><option value="800">800 × 450</option><option value="1280" selected>HD · 1280 × 720</option><option value="1920">Full HD · 1920 × 1080</option><option value="3840">4K · 3840 × 2160</option></select>
       <select id="rQ" aria-label="Kvalita renderu"><option value="32">Náhled · 32 vzorků</option><option value="128" selected>Dobrá · 128 vzorků</option><option value="512">Výborná · 512 vzorků</option></select>
     </div>
     <button id="renderBtn">Renderovat aktuální pohled</button>
@@ -201,7 +201,7 @@ body.ready #loading { display: none; }
 window.__CFG = {"mode":"exterior","startPreset":0};
 try {
   window.__MODEL = await (await fetch('model.json?v=202612042220')).json();
-  await import('./app.js?v=202612062240');
+  await import('./app.js?v=202612062309');
 } catch (e) {
   console.error(e);
   document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;
