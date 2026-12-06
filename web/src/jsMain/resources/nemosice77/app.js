@@ -1387,9 +1387,11 @@ function showPT() {
   DN.vari.uniforms.tIrr.value = DN.b.texture; dnPass(DN.vari, DN.a);
   // à-trous wavelet filter (SVGF-style, spatial only): normal/depth stop it at edges, and the local noise estimate decides how much
   // light detail survives, so it smooths hard at few samples and backs off by itself as the image converges
-  const it = W * H > 3e6 ? 6 : 5; DN.atrous.uniforms.sL.value = THREE.MathUtils.clamp(3 / Math.sqrt(Math.max(1, pt.samples)), 0.1, 1.2);
+  // the wide passes (step ≥ 8 px, after the first three have taken out the pixel noise) get a tight light-difference stop,
+  // otherwise the ~60 px kernel smears away the soft contact shadows under furniture (Petr 2026-12-06)
+  const n = Math.max(1, pt.samples), it = window.DN_IT ?? (W * H > 3e6 ? 6 : 5), sL0 = THREE.MathUtils.clamp(3 / Math.sqrt(n), 0.1, 1.2), sLw = window.DN_SLW ?? 0.12;
   let src = DN.a, dst = DN.b;
-  for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
+  for (let i = 0; i < it; i++) { const u = DN.atrous.uniforms; u.tIrr.value = src.texture; u.stepW.value = 1 << i; u.sL.value = i < 3 ? sL0 : Math.min(sL0, sLw); dnPass(DN.atrous, dst); [src, dst] = [dst, src]; }
   DN.final.uniforms.tIrr.value = src.texture;
   dnPass(DN.final, null);
 }
@@ -1953,7 +1955,7 @@ window.__api = {
     for (let i = 0; i < 3; i++) pt.renderSample(); sync(); const s0 = pt.samples, t0 = performance.now(); for (let i = 0; i < (opts.n || 8); i++) pt.renderSample(); sync();
     return { msPerSample: Math.round((performance.now() - t0) / (pt.samples - s0)), w: pt.target.width, h: pt.target.height, bounces: pt.bounces }; },
   ptStats: () => { const w = pt.target.width, h = pt.target.height, b = new Float32Array(w * h * 4); renderer.readRenderTargetPixels(pt.target, 0, 0, w, h, b); let nan = 0, zero = 0, inf = 0; for (let i = 0; i < b.length; i += 4) { const v = b[i] + b[i + 1] + b[i + 2]; if (v !== v) nan++; else if (!isFinite(v)) inf++; else if (v === 0) zero++; } return { w, h, nan, inf, zero }; },
-  ptObj: () => pt, renderer, startRender, endRender, R: () => R,
+  ptObj: () => pt, showPT, renderer, startRender, endRender, R: () => R,
   samples: () => pt ? pt.samples : 0, ptTiles: () => pt ? pt.tiles.x : 0, exposure: () => exposure,
   walkR: (r) => { WALK_R = r; },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
