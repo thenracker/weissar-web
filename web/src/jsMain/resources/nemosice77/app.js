@@ -1409,12 +1409,11 @@ async function setPhoto(on) {
 }
 // ---------------------------------------------------------------- render button: locks the controls, renders at the chosen size, offers a PNG
 let R = null;   // { w, h, spp, t0, s0, done }
-function screenRes() { const d = window.devicePixelRatio || 1; return [Math.round(screen.width * d), Math.round(screen.height * d)]; }
 function fmtDur(sec) { sec = Math.max(0, Math.round(sec)); return sec < 90 ? `${sec} s` : sec < 5400 ? `${Math.round(sec / 60)} min` : `${(sec / 3600).toFixed(1)} h`; }
 function setRStatus(t, frac) { $('#rbarText').textContent = t; if (frac !== undefined) $('#rprog i').style.width = `${Math.round(100 * Math.min(1, frac))}%`; }
 function startRender() {
   if (R) return;
-  const v = $('#rRes').value, [w, h] = v === 'screen' ? screenRes() : [+v, Math.round(+v * 9 / 16)];
+  const v = +$('#rRes').value, w = v, h = Math.round(v * 9 / 16);
   R = { w, h, spp: +$('#rQ').value, t0: 0, s0: 0, done: false };
   for (const k in keys) keys[k] = false; drag = null;
   document.body.classList.add('rendering'); $('#rClose').textContent = 'Zrušit'; setRStatus('připravuji výpočet…', 0);
@@ -1550,7 +1549,7 @@ function oidnMaybe(tgt) {
 }
 // albedo + normal for the denoiser at the path tracer's resolution (glass is already hidden in photo mode, so both see what lies behind it)
 function oidnAux(w, h) {
-  const mk = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: 4, depthBuffer: true });
+  const mk = () => new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, samples: w * h < 3e6 ? 4 : 0, depthBuffer: true });
   if (!OIDN.rt || OIDN.rt.alb.width !== w || OIDN.rt.alb.height !== h) { if (OIDN.rt) { OIDN.rt.alb.dispose(); OIDN.rt.nrm.dispose(); } OIDN.rt = { alb: mk(), nrm: mk() }; }
   const bg = scene.background, fog = scene.fog, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.autoUpdate;
   scene.background = null; scene.fog = null; renderer.shadowMap.autoUpdate = false;
@@ -1677,7 +1676,6 @@ function buildUI() {
   $('#season').onchange = () => { state.season = $('#season').value; applySeason(); };
   $('#renderBtn').onclick = startRender; $('#rDl').onclick = downloadRender;
   $('#rClose').onclick = () => { if (R && !R.done && pt && pt.samples >= 8 && !confirm('Zrušit rozpracovaný render?')) return; endRender(); };
-  { const o = $('#rRes').querySelector('[value=screen]'), [w, h] = screenRes(); o.textContent = `Celý displej · ${w} × ${h}`; }
   $('#zin').onclick = () => zoom(0.8); $('#zout').onclick = () => zoom(1.25);
   const lens = $('#lens'); lens.value = String(state.lens); lens.onchange = () => { state.lens = +lens.value; applyLens(); };
   $('#nightBtn').onclick = () => { state.hour = 21.5; $('#hour').value = state.hour; updateSun(); };
