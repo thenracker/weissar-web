@@ -1211,22 +1211,23 @@ function groundAt(p, maxUp = 0.45) {
   ray.set(new THREE.Vector3(p.x, p.y + maxUp + 0.05, p.z), new THREE.Vector3(0, -1, 0)); ray.far = 6; ray.firstHitOnly = true;
   const h = ray.intersectObject(collider, false)[0]; return h ? h.point.y : null;
 }
-function stepWalk(delta) {
+function stepWalk(delta, ghost = false) {
   const p = walk.pos.clone().add(delta);
-  for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, WALK_R); p.x = c.x; p.z = c.z; }
-  if (PORTAL && PORTAL.anim.t < 0.6 && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
+  if (!ghost) for (const hh of [0.55, 1.25]) { const c = new THREE.Vector3(p.x, p.y + hh, p.z); pushOut(c, WALK_R); p.x = c.x; p.z = c.z; }
+  if (!ghost && PORTAL && PORTAL.anim.t < 0.6 && p.z > PORTAL.z0 - 0.2 && p.z < PORTAL.z1 + 0.2 && p.x > PORTAL.x0 && p.x < PORTAL.x1) { p.x = walk.pos.x; p.z = walk.pos.z; }
   const g = groundAt(p);
   if (g !== null && g <= p.y + 0.45) { p.y = g; walk.vy = 0; }
   walk.pos.copy(p);
 }
 function walkTick(dt) {
-  const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.2 : 1.4) * dt;
+  const ghost = !!(keys.ShiftLeft || keys.ShiftRight);   // Shift held: walk through walls, doors and furniture (Petr 2026-12-06); still follows the floor
+  const sp = (ghost ? 2.2 : 1.4) * dt;
   const f = new THREE.Vector3(Math.sin(walk.yaw), 0, Math.cos(walk.yaw)), r = new THREE.Vector3(-f.z, 0, f.x);
   const d = new THREE.Vector3();
   if (keys.KeyW || keys.ArrowUp) d.add(f); if (keys.KeyS || keys.ArrowDown) d.sub(f);
   if (keys.KeyA) d.sub(r); if (keys.KeyD) d.add(r);
   if (keys.ArrowLeft) { walk.yaw += 1.6 * dt; moved(); } if (keys.ArrowRight) { walk.yaw -= 1.6 * dt; moved(); }
-  if (d.lengthSq() > 0) { stepWalk(d.normalize().multiplyScalar(sp)); moved(); }
+  if (d.lengthSq() > 0) { stepWalk(d.normalize().multiplyScalar(sp), ghost); moved(); }
   // gravity
   const g = groundAt(walk.pos, 0.45);
   if (g === null || g < walk.pos.y - 0.01) { walk.vy -= 9.8 * dt; walk.pos.y += walk.vy * dt; if (g !== null && walk.pos.y < g) { walk.pos.y = g; walk.vy = 0; } moved(); }

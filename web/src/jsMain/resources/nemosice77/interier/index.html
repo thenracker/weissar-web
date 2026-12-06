@@ -181,7 +181,7 @@ body.ready #loading { display: none; }
     <li>Trackpad dvěma prsty: otáčení · sevření prstů: zoom · <kbd>Shift</kbd> + dva prsty: posun</li>
     <li>Myš: tažení otáčí, pravé tlačítko nebo <kbd>Shift</kbd> + tažení posouvá</li>
     <li>Kolem domu: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> otáčení, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> posun, <kbd>Q</kbd>/<kbd>E</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
-    <li>Chůze: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nebo šipky, <kbd>Shift</kbd> běh, tažením se rozhlížíš. Zdi, nábytek i schody mají kolize.</li>
+    <li>Chůze: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nebo šipky, tažením se rozhlížíš. Zdi, nábytek i schody mají kolize, s držením <kbd>Shift</kbd> procházíš zdmi i zavřenými dveřmi.</li>
     <li>Dveře jsou zavřené. Zamiř na dveře, portál, bránu nebo závěs a stiskni <kbd>Mezerník</kbd> (nebo <kbd>E</kbd>). Kolem domu stačí na ně kliknout.</li>
     <li><kbd>F</kbd> přepne chůzi, <kbd>P</kbd> foto režim</li>
   </ul>
@@ -201,7 +201,7 @@ body.ready #loading { display: none; }
 window.__CFG = {"mode":"interior","startPreset":"1.09"};
 try {
   window.__MODEL = await (await fetch('../model.json?v=202612042220')).json();
-  await import('../app.js?v=202612062239');
+  await import('../app.js?v=202612062240');
 } catch (e) {
   console.error(e);
   document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;
