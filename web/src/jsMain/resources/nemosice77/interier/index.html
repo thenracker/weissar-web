@@ -145,6 +145,20 @@ body.ready #loading { display: none; }
   </div>
 
   <div class="sec">
+    <span class="cap">Světla · svítí po setmění</span>
+    <div class="toggles">
+      <label><input type="checkbox" data-t="fire" id="t-fire">Krb</label>
+      <label><input type="checkbox" data-t="Lext" id="t-lext">Venkovní</label>
+      <label><input type="checkbox" data-t="L1s" id="t-l1s">1.NP stropní</label>
+      <label><input type="checkbox" data-t="L2s" id="t-l2s">2.NP stropní</label>
+      <label><input type="checkbox" data-t="L1w" id="t-l1w">1.NP nástěnná</label>
+      <label><input type="checkbox" data-t="L2w" id="t-l2w">2.NP nástěnná</label>
+      <label><input type="checkbox" data-t="L1a" id="t-l1a">1.NP noční</label>
+      <label><input type="checkbox" data-t="L2a" id="t-l2a">2.NP noční</label>
+    </div>
+  </div>
+
+  <div class="sec">
     <span class="cap">Fotorealistický render</span>
     <div id="renderRow">
       <select id="rRes" aria-label="Rozlišení renderu"><option value="800">800 × 450</option><option value="1280" selected>HD · 1280 × 720</option><option value="1920">Full HD · 1920 × 1080</option><option value="screen">Celý displej</option></select>
@@ -187,7 +201,7 @@ body.ready #loading { display: none; }
 window.__CFG = {"mode":"interior","startPreset":"1.09"};
 try {
   window.__MODEL = await (await fetch('../model.json?v=202612042220')).json();
-  await import('../app.js?v=202612062218');
+  await import('../app.js?v=202612062239');
 } catch (e) {
   console.error(e);
   document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;
