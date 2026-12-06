@@ -15,6 +15,7 @@ const $ = (s) => document.querySelector(s);
 const state = {
   mode: 'orbit', roof: true, furniture: true, lens: 15, labels: false, shadows: true,
   blinds: false, gate: false, portal: false, cut2: false, season: 'auto', photo: false, day: 172, hour: 14.5,
+  fire: true, L1s: true, L1w: true, L1a: true, L2s: true, L2w: true, L2a: true, Lext: true,   // stove + light circuits (lights shine after dusk)
 };
 
 // ---------------------------------------------------------------- renderer
@@ -235,6 +236,8 @@ std('sofa', { color: 0x9a948b, roughness: 1.0 });
 std('sofa_cushion', { color: 0xa9a399, roughness: 1.0 });
 std('stove', { color: 0x2a2b2d, roughness: 0.7, metalness: 0.25 });
 std('birch', { color: 0xd9cfbd, roughness: 0.9 });
+std('bark0', { color: 0x4a3626, roughness: 0.95 }); std('bark1', { color: 0x5e4733, roughness: 0.95 }); std('bark2', { color: 0x6b5a4a, roughness: 0.95 });
+std('endgrain', { color: 0x9c7a55, roughness: 0.9 });
 std('logend', { color: 0xb08a5a, roughness: 0.95 });
 std('charlog', { color: 0x2b1a10, roughness: 1.0, emissive: 0x5a1a04, emissiveIntensity: 0.6 });
 std('tv', { color: 0x0c0d0f, roughness: 0.25, metalness: 0.2 });
@@ -256,6 +259,10 @@ function glassForPT(on) {
   else { for (const o of glassHidden) o.visible = true; glassHidden = []; }
 }
 MAT.lampOn = new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.4 });
+// light circuits: ceiling / wall / accent (night lights) per floor + outdoor; each has its own glowing fixture material
+const LCATS = ['L1s', 'L1w', 'L1a', 'L2s', 'L2w', 'L2a', 'Lext'];
+for (const c of LCATS) MAT['lamp_' + c] = MAT.lampOn.clone();
+MAT.lamp_L1a.emissive.set(0xffb060); MAT.lamp_L2a.emissive.set(0xffb060);
 
 // world-space UVs (box projection) for non-indexed geometry
 function worldUV(geo, scale = 1) {
@@ -892,13 +899,14 @@ for (const r of M.rooms) {
   const rx = pendant ? 15.8 : r.x, rz = pendant ? 6.2 : r.z;   // the 1.09 pendant hangs over the dining table
   const yL = pendant ? 2.45 : yC;
   const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.position.set(rx, yL, rz); G.lights.add(l); roomLights.push(l);
+  const cat = r.y === 0 ? 'L1s' : 'L2s'; l.userData.cat = cat; const lm = MAT['lamp_' + cat];
   const grpL = r.y === 0 ? (pendant ? 'n1' : 'slab') : 'roofin';
   if (pendant) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.22, 24, 1, true), MAT.steel_black); lamp.position.set(rx, yL + 0.12, rz); G.n1.add(lamp);
     const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, roofIn(rz) - yL - 0.2, 4), MAT.steel_black); cable.position.set(rx, (roofIn(rz) + yL) / 2, rz); G.n1.add(cable);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), MAT.lampOn); bulb.position.set(rx, yL + 0.04, rz); G.n1.add(bulb);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), lm); bulb.position.set(rx, yL + 0.04, rz); G.n1.add(bulb);
   } else {
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), MAT.lampOn); lamp.position.set(rx, yC + 0.22, rz); G[grpL].add(lamp);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 16), lm); lamp.position.set(rx, yC + 0.22, rz); G[grpL].add(lamp);
   }
 }
 const extLights = [];
@@ -910,16 +918,70 @@ for (const [x, y, z] of [[4.85, 2.2, 9.8], [18.15, 2.2, 3.0], [18.15, 2.2, 6.4],
 // Night lighting: 26 point lights made every pixel loop over all of them (nights ran at half the frame rate).
 // The fixtures above are only light *sources*; a fixed pool of 6 lights is placed at the sources nearest to the camera
 // (same floor first). A fixed count means no shader recompiles while walking around.
-const LSRC = [...roomLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 18 })), ...extLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 12 }))];
+const LSRC = [...roomLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 18, cat: l.userData.cat })), ...extLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 12, cat: 'Lext' }))];
+// wall lights and orientation night lights, placed on the real walls by casting rays from the room's label point
+const lrand = (() => { let q = 12345; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();   // own RNG: keeps the furniture's random sequence unchanged
+const wallMeshes = [...G.n1.children, ...G.n2.children].filter(m => m.isMesh), wallRay = new THREE.Raycaster();
+function wallHit(x, y, z, dx, dz, far = 6) {
+  const dir = new THREE.Vector3(dx, 0, dz); wallRay.set(new THREE.Vector3(x, y, z), dir); wallRay.far = far;
+  const h = wallRay.intersectObjects(wallMeshes, false)[0]; if (!h || !h.face) return null;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (Math.abs(n.y) > 0.2) return null;
+  n.y = 0; n.normalize(); if (n.dot(dir) > 0) n.negate(); return { p: h.point.clone(), n, d: h.distance };
+}
+// a fixture spot only on solid wall: neighbouring rays (±lateral, ±height) must hit the same plane, so windows and door openings are skipped
+function solidWall(x, y, z, dx, dz, far = 3.6, lat = 0.2, up = 0.2) {
+  const h = wallHit(x, y, z, dx, dz, far); if (!h) return null;
+  for (const [a, b] of [[lat, 0], [-lat, 0], [0, up], [0, -up]]) { const q = wallHit(x - dz * a, y + b, z + dx * a, dx, dz, far); if (!q || Math.abs(q.d - h.d) > 0.03) return null; }
+  if (y > C.FL2 && roofIn(h.p.z) < y + 0.35) return null;   // 2.NP: not under the roof slope
+  return h;
+}
+const firstSolid = (y, cands, lat, up) => { for (const [x, z, dx, dz] of cands) { const h = solidWall(x, y, z, dx, dz, 3.6, lat, up); if (h) return h; } return null; };
+const ROOM = Object.fromEntries(M.rooms.map(r => [r.id, r]));
+function wallWasher(h, cat, grp) {   // up/down wall light: black cylinder, glowing both ends
+  const c = h.p.clone().addScaledVector(h.n, 0.065), lm = MAT['lamp_' + cat];
+  addMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 20).translate(c.x, c.y, c.z), 'steel_black', grp, { collide: false });
+  addMesh(new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(c.x - h.n.x * 0.045, c.y, c.z - h.n.z * 0.045), 'steel_black', grp, { collide: false });
+  for (const sy of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.04, 0.04, 0.004, 20).translate(c.x, c.y + sy * 0.081, c.z), lm, grp, { collide: false, cast: false });
+  LSRC.push({ p: h.p.clone().addScaledVector(h.n, 0.2), c: new THREE.Color(0xffc58a), i: 5, cat });
+}
+function nightLight(h, cat, grp) {   // recessed orientation light 0.3 m above the floor
+  const c = h.p.clone().addScaledVector(h.n, 0.004), lm = MAT['lamp_' + cat], ry = Math.atan2(h.n.x, h.n.z);
+  addMesh(new THREE.BoxGeometry(0.14, 0.07, 0.008).rotateY(ry).translate(c.x, c.y, c.z), 'steel_grey', grp, { collide: false, cast: false });
+  addMesh(new THREE.BoxGeometry(0.10, 0.018, 0.004).rotateY(ry).translate(c.x + h.n.x * 0.005, c.y - 0.012, c.z + h.n.z * 0.005), lm, grp, { collide: false, cast: false });
+  LSRC.push({ p: h.p.clone().addScaledVector(h.n, 0.15).setY(h.p.y - 0.1), c: new THREE.Color(0xffb060), i: 1.2, cat });
+}
+// wall washers (1.8 m / 1.75 m above the floor) – candidate spots tried in order, first solid wall wins
+const Y1W = 1.85, Y2W = C.FL2 + 1.75, Y1N = 0.3, Y2N = C.FL2 + 0.3;
+for (const c of [[[15.0, 2.0, 0, -1]], [[16.6, 2.0, 0, -1]], [[7.0, 5.45, -1, 0], [7.0, 8.2, -1, 0]], [[3.0, 6.9, -1, 0], [3.0, 6.9, 0, -1]], [[3.0, 2.7, -1, 0], [3.0, 2.7, 0, 1]]]) { const h = firstSolid(Y1W, c); if (h) wallWasher(h, 'L1w', 'n1'); }
+for (const c of [[[2.2, 3.2, 0, 1], [2.2, 3.2, 1, 0], [2.2, 3.2, -1, 0]], [[2.2, 6.0, 0, -1], [2.2, 6.0, 1, 0], [2.2, 6.0, -1, 0]],
+                 [[11.2, 6.6, 1, 0], [11.2, 6.6, -1, 0]], [[12.2, 6.6, -1, 0], [12.2, 6.6, 1, 0]], [[8.85, 4.8, -1, 0], [8.85, 4.8, 1, 0], [8.85, 4.8, 0, 1]], [[12.4, 2.1, 1, 0], [12.4, 2.1, -1, 0], [12.4, 2.1, 0, 1]]]) { const h = firstSolid(Y2W, c); if (h) wallWasher(h, 'L2w', 'n2'); }
+// orientation night lights 0.3 m above the floor: corridors, entrance, kids' rooms, bedroom
+for (const c of [[[7.0, 7.9, -1, 0], [7.0, 8.6, 1, 0]], [[6.98, 9.9, -1, 0], [6.98, 9.9, 1, 0]]]) { const h = firstSolid(Y1N, c, 0.1, 0.06); if (h) nightLight(h, 'L1a', 'n1'); }
+for (const c of [[[8.85, 4.8, 0, 1], [8.85, 4.8, 0, -1]], [[8.0, 4.8, -1, 0], [10.0, 4.8, 1, 0]], [[2.2, 3.2, 1, 0], [2.2, 3.2, 0, 1]], [[2.2, 6.0, 1, 0], [2.2, 6.0, 0, -1]], [[11.7, 6.6, -1, 0], [11.7, 6.6, 1, 0]]]) { const h = firstSolid(Y2N, c, 0.1, 0.06); if (h) nightLight(h, 'L2a', 'n2'); }
+// stair step lights on the outer walls, every other tread (both flights)
+{
+  const S = M.stair, st = [];
+  for (const [f, side, y0] of [[S.right, 1, 0], [S.left, -1, S.landing.y]]) for (let i = 0; i < f.n; i += 2) {
+    const z = f.z_start + f.dir * (i + 0.5) * S.tread, y = y0 + (i + 1) * S.rise + 0.22, xm = (f.x0 + f.x1) / 2;
+    const h = wallHit(xm, y, z, side, 0, 1.2); if (h) { nightLight(h, 'L1a', 'n1'); LSRC.pop(); st.push(h.p); }
+  }
+  for (const k of [0, st.length - 1]) if (st[k]) LSRC.push({ p: st[k].clone().setX((S.right.x0 + S.left.x1) / 2), c: new THREE.Color(0xffb060), i: 2.5, cat: 'L1a' });
+}
 for (const l of [...roomLights, ...extLights]) G.lights.remove(l);
 const LPOOL = []; for (let k = 0; k < 6; k++) { const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.visible = false; G.lights.add(l); LPOOL.push(l); }
 let isNight = false, lightsAt = new THREE.Vector3(1e9, 0, 0);
+function updateLights() {
+  for (const c of LCATS) MAT['lamp_' + c].emissiveIntensity = isNight && state[c] ? (c.endsWith('a') ? 2 : 3) : 0;
+  MAT.lampOn.emissiveIntensity = isNight ? 3 : 0;
+  if (typeof FIRE !== 'undefined') FIRE.set(state.fire);
+  assignLights(true);
+}
 function assignLights(force) {
   if (!isNight) return; const cp = camera.position;
   if (!force && cp.distanceToSquared(lightsAt) < 0.25) return; lightsAt.copy(cp);
-  const score = (s) => s.p.distanceToSquared(cp) + (Math.abs(s.p.y - cp.y) > 2.2 ? 40 : 0);
-  const pick = LSRC.slice().sort((a, b) => score(a) - score(b));
-  LPOOL.forEach((l, k) => { const s = pick[k]; l.position.copy(s.p); l.color.copy(s.c); l.intensity = s.i; });
+  const score = (s) => (s.p.distanceToSquared(cp) + (Math.abs(s.p.y - cp.y) > 2.2 ? 40 : 0)) / Math.sqrt(s.i / 18);   // strong lights count from farther
+  const pick = LSRC.filter(s => state[s.cat]).sort((a, b) => score(a) - score(b));
+  LPOOL.forEach((l, k) => { const s = pick[k]; if (s) { l.position.copy(s.p); l.color.copy(s.c); l.intensity = s.i; } else l.intensity = 0; });
   if (typeof ptDirty !== 'undefined') ptDirty = true; renderer.shadowMap.needsUpdate = true;
 }
 
@@ -1004,9 +1066,9 @@ function updateSun() {
   sun.intensity = 3.2 * day; sun.color.setRGB(1, 0.80 + 0.18 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5), 0.62 + 0.36 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5));
   sun.castShadow = state.shadows && day > 0.01;
   const night = sp.alt < -0.035;
-  isNight = night; for (const l of LPOOL) l.visible = night; assignLights(true);
+  isNight = night; for (const l of LPOOL) l.visible = night;
   renderer.shadowMap.needsUpdate = true; needsRender = true;
-  MAT.lampOn.emissiveIntensity = night ? 3 : 0;
+  updateLights();
   buildSky();
   const ds = utc.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   $('#dateLabel').textContent = new Date(Date.UTC(y, m, d)).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'long' });
@@ -1246,6 +1308,7 @@ function syncToggles() {
   if (PORTAL) setAnim(PORTAL.anim, state.portal);
   setAnim(GATE, state.gate);
   document.querySelectorAll('[data-t]').forEach(el => { el.checked = !!state[el.dataset.t]; });
+  updateLights();
   buildCollider(); ptDirty = true; moved();
 }
 // curtains (závěsy) at the panoramic portal O06 and O05
@@ -1340,6 +1403,7 @@ async function setPhoto(on) {
     pt.renderToCanvas = false; pt.rasterizeScene = false;
   }
   if (on) oidnInit();
+  if (window.FIRE) FIRE.set(state.fire);
   glassForPT(on); leavesForPT(on); ptDirty = true; moved();
 }
 // ---------------------------------------------------------------- render button: locks the controls, renders at the chosen size, offers a PNG
@@ -1658,6 +1722,7 @@ function frame(now) {
   const rawDt = now - last; const dt = Math.min(0.05, rawDt / 1000); last = now;
   const anyKey = Object.values(keys).some(Boolean);
   animTick(dt);
+  if (state.fire && !state.photo && state.furniture && window.FIRE && camera.position.distanceToSquared(FIRE.pos) < 400 && FIRE.tick(now)) needsRender = true;
   if (state.mode === 'walk') { if (anyKey || walk.vy !== 0) walkTick(dt); } else if (anyKey) orbitTick(dt);
   const sinceMove = now - lastMove;
   const idle = sinceMove > 700;
@@ -1723,14 +1788,25 @@ let aeMeasured = 0, aeAt = null;
   addBox('stove', F, D, yB - 0.03, t, xc, (yB + 0.03) / 2, z0 + t / 2); addBox('stove', F, D, yB - 0.03, t, xc, (yB + 0.03) / 2, z1 - t / 2);
   addBox('stove', F, t, yB - 0.03, W, x0 + t / 2, (yB + 0.03) / 2, cz);
   addBox('stove', F, D - 0.04, 0.03, W - 0.02, xc - 0.02, 0.015, cz, 0, { collide: false });   // plinth
-  { // stacked birch logs
-    const logs = [];
-    for (let r = 0; r < 4; r++) for (let k = 0; k < 5 - (r % 2); k++) {
-      const rad = 0.045 + rnd() * 0.01, zz = z0 + 0.07 + (r % 2) * 0.055 + k * 0.11, yy = 0.05 + rad + r * 0.095;
-      if (zz > z1 - 0.06 || yy > yB - 0.06) continue;
-      const g = new THREE.CylinderGeometry(rad, rad, D - 0.06, 9); g.rotateZ(Math.PI / 2); g.translate(xc + 0.01, yy, zz); logs.push(g);
+  { // stacked split firewood (Petr: the birch stack was too light and too regular): dark bark in three tones, lighter end grain,
+    // 5–7-sided split pieces of mixed size and length, each turned and nudged a little
+    const lr = (() => { let q = 777; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+    const bark = [[], [], []], ends = [];
+    let yy = 0.05;
+    for (let r = 0; r < 5 && yy < yB - 0.08; r++) {
+      let zz = z0 + 0.035 + lr() * 0.03, rowH = 0;
+      while (true) {
+        const rad = 0.032 + lr() * 0.026; if (zz + 2 * rad > z1 - 0.03) break;
+        const L = D - 0.07 - lr() * 0.05, seg = 5 + Math.floor(lr() * 3), cy = yy + rad * 0.9 + (lr() - 0.5) * 0.01, cz2 = zz + rad, dx = (lr() - 0.5) * 0.03;
+        if (cy + rad > yB - 0.035) break;
+        const g = new THREE.CylinderGeometry(rad, rad * (0.92 + lr() * 0.1), L, seg, 1, true); g.rotateY(lr() * 6.28); g.rotateZ(Math.PI / 2); g.translate(xc + dx, cy, cz2); bark[Math.floor(lr() * 3)].push(g);
+        const e = new THREE.CircleGeometry(rad * 0.97, seg); e.rotateZ(lr() * 6.28); e.rotateY(Math.PI / 2); e.translate(xc + dx + L / 2 + 0.001, cy, cz2); ends.push(e);
+        zz += 2 * rad + 0.004 + lr() * 0.012; rowH = Math.max(rowH, 2 * rad * 0.9);
+      }
+      yy += rowH * 0.92;
     }
-    addMesh(mergeGeometries(logs), 'birch', F, { collide: false });
+    ['bark0', 'bark1', 'bark2'].forEach((m, k) => { if (bark[k].length) addMesh(mergeGeometries(bark[k]), m, F, { collide: false }); });
+    addMesh(mergeGeometries(ends), 'endgrain', F, { collide: false, cast: false });
   }
   // firebox: steel frame, glass front + both sides, fire inside
   const fb = [];
@@ -1740,7 +1816,29 @@ let aeMeasured = 0, aeAt = null;
   addBox('stove', F, D + 0.04, 0.03, W + 0.04, xc, yF + 0.015, cz);                                       // top plate
   addBox('stove', F, 0.06, 0.012, 0.16, x1 + 0.005, yB + 0.035, cz, 0, { collide: false });              // door handle strip
   const fire = new THREE.MeshStandardMaterial({ map: TEX.fire, emissive: 0xffffff, emissiveMap: TEX.fire, emissiveIntensity: 1.6, roughness: 1, side: THREE.DoubleSide });
-  addMesh(quadGeo([x0 + 0.06, yB + 0.08, z0 + 0.05], [x0 + 0.06, yB + 0.08, z1 - 0.05], [x0 + 0.06, yF - 0.07, z1 - 0.05], [x0 + 0.06, yF - 0.07, z0 + 0.05]), fire, F, { collide: false, cast: false });
+  const back = addMesh(quadGeo([x0 + 0.06, yB + 0.08, z0 + 0.05], [x0 + 0.06, yB + 0.08, z1 - 0.05], [x0 + 0.06, yF - 0.07, z1 - 0.05], [x0 + 0.06, yF - 0.07, z0 + 0.05]), fire, F, { collide: false, cast: false });
+  back.userData.keep = true;
+  // two additive flame sheets in front of the back one, animated in the live view (hidden in the path tracer, which ignores blending)
+  const layers = [[0.16, W - 0.16, 0.34], [0.25, W - 0.26, 0.26]].map(([dx, w, h], k) => {
+    const tx = TEX.fire.clone(); tx.wrapS = THREE.RepeatWrapping; tx.repeat.set(0.7, 1); tx.offset.x = k * 0.37; tx.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({ map: tx, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, opacity: 0.85 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2).translate(0, h / 2, 0), mat);
+    m.position.set(x0 + dx, yB + 0.09, cz); m.userData.keep = true; m.castShadow = false; G[F].add(m); return m;
+  });
+  const fireLight = new THREE.PointLight(0xff7a26, 0, 0, 2); fireLight.position.set(xc + 0.10, yB + 0.24, cz); G.lights.add(fireLight);
+  const FIRE_I = 5;
+  window.FIRE = {
+    pos: new THREE.Vector3(xc, yB + 0.2, cz), last: 0,
+    set(on) { back.visible = on; for (const m of layers) m.visible = on && !state.photo; MAT.charlog.emissiveIntensity = on ? 0.6 : 0; fire.emissiveIntensity = on ? 1.6 : 0; fireLight.intensity = on ? FIRE_I : 0; },
+    tick(now) {   // ~30 fps flicker: light, flame height, drifting texture
+      if (now - this.last < 33) return false; this.last = now; const t = now / 1000;
+      const f = 0.82 + 0.10 * Math.sin(t * 7.3) + 0.07 * Math.sin(t * 13.7 + 1.3) + 0.06 * (Math.random() - 0.5);
+      fireLight.intensity = FIRE_I * f; fire.emissiveIntensity = 1.6 * (0.85 + 0.2 * (f - 0.82));
+      layers.forEach((m, k) => { m.scale.y = 0.75 + 0.3 * (0.5 + 0.5 * Math.sin(t * (5.1 + 2.3 * k) + k * 2)) + 0.08 * Math.random(); m.scale.z = 0.95 + 0.06 * Math.sin(t * 3.1 + k);
+        m.material.map.offset.x += 0.004 + 0.003 * k; m.material.opacity = 0.65 + 0.3 * f - 0.1 * k; });
+      return true;
+    },
+  };
   { const ch = []; for (const [dz, ry, yy] of [[-0.07, 0.25, 0.10], [0.07, -0.3, 0.10], [0, 0.05, 0.15]]) { const g = new THREE.CylinderGeometry(0.035, 0.04, 0.34, 9); g.rotateX(Math.PI / 2); g.rotateY(ry); g.translate(xc + 0.02, yB + yy, cz + dz); ch.push(g); }
     addMesh(mergeGeometries(ch), 'charlog', F, { collide: false, cast: false }); }
   const gl = [quadGeo([x1 - 0.02, yB + 0.07, z0 + 0.05], [x1 - 0.02, yB + 0.07, z1 - 0.05], [x1 - 0.02, yF - 0.05, z1 - 0.05], [x1 - 0.02, yF - 0.05, z0 + 0.05]),
@@ -1849,7 +1947,9 @@ BOOKC.forEach((c, i) => std('book' + i, { color: c, roughness: 0.85 }));
     legs(x - w, x + w, z - w, z + w, y, y + 0.10, 0.015, 0.05);
   };
   const floorLamp = (x, z, y, h = 1.55) => { addMesh(new THREE.CylinderGeometry(0.012, 0.012, h, 6).translate(x, y + h / 2, z), 'steel_black', F, NC); addMesh(new THREE.CylinderGeometry(0.14, 0.14, 0.02, 20).translate(x, y + 0.01, z), 'steel_black', F, NC);
-    addMesh(new THREE.CylinderGeometry(0.10, 0.17, 0.22, 24, 1, true).translate(x, y + h, z), 'linen', F, NC); };
+    addMesh(new THREE.CylinderGeometry(0.10, 0.17, 0.22, 24, 1, true).translate(x, y + h, z), 'linen', F, NC);
+    const cat = y > 1 ? 'L2a' : 'L1a'; addMesh(new THREE.SphereGeometry(0.045, 12, 8).translate(x, y + h - 0.03, z), MAT['lamp_' + cat], F, { collide: false, cast: false });
+    LSRC.push({ p: new THREE.Vector3(x, y + h - 0.08, z), c: new THREE.Color(0xffc080), i: 4, cat }); };
   // books along a shelf: from a0 to a1 along X (alongX) or Z, standing on yb, max height hmax(a), depth from the back face
   const books = {}; const book = (i, g) => (books[i] = books[i] || []).push(g);
   const fillBooks = (alongX, a0, a1, yb, hmax, back, dir, depth = 0.22) => {
