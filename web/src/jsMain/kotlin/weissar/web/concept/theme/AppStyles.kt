@@ -873,12 +873,6 @@ object AppStyles : StyleSheet(customPrefix = "concept-") {
         property("aspect-ratio", "9 / 20")
     }
 
-    /** Waiting apps, just an outline without the surface. */
-    val sideSoon by style {
-        property("background", "none")
-        property("border", "1.5px dashed ${Colors.divider}")
-        property("padding-bottom", "clamp(28px, 3.4vw, 48px)")
-    }
 
     init {
         ".$block:has(> .$sideGrid:last-child)" style { property("padding-bottom", "0") }
@@ -889,8 +883,6 @@ object AppStyles : StyleSheet(customPrefix = "concept-") {
         }
         ".$sideCard:hover .$sideIcon" style { property("transform", "rotate(-8deg) scale(1.06)") }
         ".$sideButton:hover" style { property("box-shadow", "0 10px 28px color-mix(in srgb, var(--brand) 40%, transparent)") }
-        ".$sideSoon .$badge" style { property("margin-bottom", "20px") }
-        ".$sideSoon .$arrowList" style { property("margin-top", "12px") }
 
         // More specific than the fanned product phones, which would otherwise apply here too
         ".$miniPhones .$miniPhone:nth-child(1)" style {
