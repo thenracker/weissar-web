@@ -38,4 +38,8 @@ object Colors {
     val prsi = Color("#2E7D57")
     val prsiLight = Color("#FFC94D")
     val onPrsi = Color("#FFFBF0")
+    // Wine red main button and gold accents of the web
+    val vanocniVlak = Color("#8E3B38")
+    val vanocniVlakLight = Color("#E5C78B")
+    val onVanocniVlak = Color("#F5E7CD")
 }

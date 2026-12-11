@@ -8,7 +8,6 @@ import org.jetbrains.compose.web.dom.Img
 import org.jetbrains.compose.web.dom.P
 import org.jetbrains.compose.web.dom.Span
 import org.jetbrains.compose.web.dom.Text
-import weissar.web.concept.components.ArrowList
 import weissar.web.concept.components.Chips
 import weissar.web.concept.components.MaterialIcon
 import weissar.web.concept.components.Observed
@@ -45,6 +44,22 @@ fun SideProjectsSection() {
         Div({ classes(AppStyles.sideGrid) }) {
             SideProject(
                 order = 2,
+                icon = "/apps/vanocni-vlak.webp",
+                meta = tr("Dobročinný web · 2026", "Charity website · 2026"),
+                title = tr("Vánoční vlak", "Christmas Train"),
+                description = tr(
+                    "Adventní web, který jsme postavili se Štěpánem Šandou. Parní vlak veze zasněženým Českem až do Štědrého dne dárky – každý je skutečný dar dětem a jejich rodinám.",
+                    "An Advent website I built with Štěpán Šanda. A steam train carries gifts across snowy Czechia until Christmas Eve – each one a real donation to children and their families.",
+                ),
+                chips = listOf("Web", "Next.js", "PixiJS", tr("Dobročinnost", "Charity")),
+                screens = listOf("/screens/vanocni-vlak-1.webp", "/screens/vanocni-vlak-2.webp"),
+                link = "https://www.vanocnivlak.cz",
+                buttonIcon = "language",
+                buttonText = "vanocnivlak.cz",
+                brand = Brand(Colors.vanocniVlak, Colors.vanocniVlakLight, Colors.onVanocniVlak),
+            )
+            SideProject(
+                order = 3,
                 icon = "/apps/popcorn-o-clock.webp",
                 meta = tr("Android aplikace · 2026", "Android app · 2026"),
                 title = "Popcorn o'clock",
@@ -58,7 +73,7 @@ fun SideProjectsSection() {
                 brand = Brand(Colors.popcorn, Colors.popcornLight, Colors.onPopcorn),
             )
             SideProject(
-                order = 3,
+                order = 4,
                 icon = "/apps/prsi.webp",
                 meta = tr("Android hra · 2026", "Android game · 2026"),
                 title = "Prší",
@@ -71,7 +86,6 @@ fun SideProjectsSection() {
                 link = "https://play.google.com/store/apps/details?id=cz.weissar.pony",
                 brand = Brand(Colors.prsi, Colors.prsiLight, Colors.onPrsi),
             )
-            ComingSoon(order = 4)
         }
     }
 }
@@ -87,6 +101,8 @@ private fun SideProject(
     screens: List<String>,
     link: String,
     brand: Brand,
+    buttonIcon: String = "android",
+    buttonText: String = "Google Play",
 ) {
     Reveal(order, AppStyles.sideCell) {
         Div({
@@ -113,8 +129,8 @@ private fun SideProject(
                 attr("target", "_blank")
                 attr("rel", "noopener")
             }) {
-                MaterialIcon("android", AppStyles.buttonIcon)
-                Text("Google Play")
+                MaterialIcon(buttonIcon, AppStyles.buttonIcon)
+                Text(buttonText)
                 MaterialIcon("arrow_forward", AppStyles.buttonIcon)
             }
             Div({ classes(AppStyles.miniPhones) }) {
@@ -127,25 +143,6 @@ private fun SideProject(
                     }
                 }
             }
-        }
-    }
-}
-
-/** Apps that aren't on the store yet, replaced by their own card once they are. */
-@Composable
-private fun ComingSoon(order: Int) {
-    Reveal(order, AppStyles.sideCell) {
-        Div({ classes(AppStyles.sideCard, AppStyles.sideSoon) }) {
-            P({ classes(AppStyles.badge) }) {
-                Span({ classes(AppStyles.dot, AppStyles.pulse) })
-                Span({ classes(AppStyles.badgeStrong) }) { Text(tr("Připravuji", "In the works")) }
-            }
-            H3({ classes(AppStyles.sideTitle) }) { Text(tr("Další už se peče", "More in the oven")) }
-            ArrowList(
-                listOf(
-                    tr("Flip a coin – když se nemůžete rozhodnout", "Flip a coin – for when you just can't decide"),
-                ),
-            )
         }
     }
 }
