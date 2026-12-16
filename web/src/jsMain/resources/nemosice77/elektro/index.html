@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Dům Nemošice 77 · elektro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Same design tokens as the 3D model (KEIM light grey, walnut accent, RAL 7016 frame) */
+:root {
+  --bg: #e9eaea; --panel: rgba(250, 250, 248, 0.94); --ink: #23272a; --muted: #61686d; --line: rgba(56, 62, 66, 0.16);
+  --accent: #7a5236; --frame: #383e42; --on-frame: #f3f2ef;
+  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif; --font-num: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  --paper: #fbfbfa; --room: #ffffff; --roomline: #b9bec2; --cab: #f3f1ec; --cabline: #383e42; --din: #c9cdd1;
+  --mod: #ffffff; --modline: #8b949b; --u: #23272a; --u-ink: #f3f2ef; --psu: #fff4d6; --term: #eef2ee; --fin: #e4eefb; --proj: #ecebe8; --fve: #fdecea;
+  --wL: #b06a4f; --wN: #4f7fc0; --w24: #c49a3a; --wD: #4f9a6c; --wTP: #8d6e4f; --wDC: #e07b1a;
+  --hL: #e5484d; --hN: #2f7de1; --h24: #f0a400; --hD: #12a150; --hTP: #b7791f; --hDC: #ff8a00;
+  --glow: #ffd84d; --sel: #7a5236;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.94); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark;
+  --paper: #202326; --room: #26292c; --roomline: #4a5056; --cab: #2b2e31; --cabline: #9aa1a6; --din: #474c51;
+  --mod: #34383c; --modline: #6b7379; --u: #0f1112; --u-ink: #eceae6; --psu: #4a4128; --term: #2f3a32; --fin: #2b3647; --proj: #303235; --fve: #45302e;
+  --wL: #b97d66; --wN: #6d95cf; --w24: #b8963f; --wD: #5ea67b; --wTP: #9b7c5c; --sel: #c59266; } }
+:root[data-theme="dark"] {
+  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.94); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark;
+  --paper: #202326; --room: #26292c; --roomline: #4a5056; --cab: #2b2e31; --cabline: #9aa1a6; --din: #474c51;
+  --mod: #34383c; --modline: #6b7379; --u: #0f1112; --u-ink: #eceae6; --psu: #4a4128; --term: #2f3a32; --fin: #2b3647; --proj: #303235; --fve: #45302e;
+  --wL: #b97d66; --wN: #6d95cf; --w24: #b8963f; --wD: #5ea67b; --wTP: #9b7c5c; --sel: #c59266; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); overflow: hidden; }
+#sv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#sv.panning { cursor: grabbing; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
+
+/* ---- SVG drawing */
+#sv text { font-family: var(--font-ui); fill: var(--ink); pointer-events: none; }
+.flt { font-size: 22px; font-weight: 800; fill: var(--muted) !important; }
+.mid { text-anchor: middle; }
+.roomb { fill: var(--room); stroke: var(--roomline); stroke-width: 1.5; }
+.roomglow { fill: var(--glow); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.roomglow.on { opacity: .13; }
+.roomt { font-size: 13px; font-weight: 800; }
+.dev { cursor: pointer; }
+.dev:hover .sw, .dev:hover .lamp, .dev:hover .win, .dev:hover .thb, .dev:hover .fanc { stroke: var(--accent); stroke-width: 2.4; }
+.dl { font-size: 9.5px; text-anchor: middle; fill: var(--muted) !important; font-family: var(--font-num) !important; }
+.sw { fill: var(--mod); stroke: var(--modline); stroke-width: 1.5; }
+.swi { fill: none; stroke: var(--modline); stroke-width: 1.2; }
+.half { fill: transparent; }
+.tri { fill: var(--muted); pointer-events: none; }
+.swl { stroke: var(--modline); stroke-width: 1; pointer-events: none; }
+.pressed .sw { fill: var(--h24); stroke: var(--h24); }
+.lamp { fill: var(--mod); stroke: var(--modline); stroke-width: 1.6; }
+.lampx { stroke: var(--modline); stroke-width: 1.6; pointer-events: none; }
+.glow { fill: var(--glow); opacity: 0; transition: opacity .25s; }
+.on > .glow { opacity: .55; }
+.on .lamp { fill: var(--glow); stroke: #c79100; }
+.dead .lamp { stroke: var(--hL); stroke-dasharray: 3 2; }
+.cs { stroke: var(--modline); stroke-width: 2; }
+.csd { fill: var(--modline); }
+.win { fill: #dbeaf5; stroke: var(--modline); stroke-width: 1.5; }
+.shade { fill: #7a8791; opacity: .85; }
+.arr { font-size: 14px; text-anchor: middle; font-weight: 800; fill: var(--hL) !important; }
+.fanc { fill: var(--mod); stroke: var(--modline); stroke-width: 1.5; }
+.blades { fill: var(--muted); transform-box: fill-box; transform-origin: center; }
+.d-fan.on .blades { animation: spin .6s linear infinite; fill: var(--hD); }
+.d-vc.on .cups { animation: spin .5s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.thb { fill: var(--mod); stroke: var(--hD); stroke-width: 1.5; }
+.heat .thb { fill: #ffe3d6; stroke: var(--hL); }
+.tt { font: 600 11px var(--font-num) !important; text-anchor: middle; }
+.tt.sm { text-anchor: start; }
+.tvb { fill: var(--hL); }
+.pirb { fill: var(--mod); stroke: var(--hD); stroke-width: 1.5; }
+.pirw { fill: none; stroke: var(--hD); stroke-width: 1.3; opacity: .5; }
+.pressed .pirw { opacity: 1; stroke-width: 2; }
+.pressed .pirb, .pressed .hb { fill: var(--h24); }
+.hb { fill: var(--mod); stroke: var(--hL); stroke-width: 1.6; }
+.alarm .hb { animation: blink .4s steps(2) infinite; }
+@keyframes blink { 50% { fill: var(--hL); } }
+.hl { font-size: 12px; font-weight: 800; text-anchor: middle; }
+.cup { fill: var(--muted); }
+.cupl { stroke: var(--muted); stroke-width: 1.6; }
+.strip { fill: var(--mod); stroke: #c79100; stroke-width: 1.4; }
+.rzb { fill: var(--mod); stroke: var(--wTP); stroke-width: 1.6; }
+.valve { fill: var(--mod); stroke: var(--wTP); stroke-width: 1.2; }
+.valve.open { fill: #ff9c7a; }
+.valve.closed { fill: var(--hTP); }
+.per { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+
+.cabb { fill: var(--cab); stroke: var(--cabline); stroke-width: 3; }
+.din { fill: var(--din); }
+.cabt { font-size: 17px; font-weight: 800; }
+.cabs { font-size: 12px; fill: var(--muted) !important; }
+.rown { font: 500 11px var(--font-num) !important; fill: var(--muted) !important; }
+.mod { cursor: pointer; }
+.mod .body { fill: var(--mod); stroke: var(--modline); stroke-width: 1.2; }
+.mod:hover .body { stroke: var(--accent); stroke-width: 2.4; }
+.mod.u .body { fill: var(--u); stroke: #000; }
+.mod.u .face { fill: none; stroke: #4a5056; }
+.mod.u text, .mod.u .pl { fill: var(--u-ink) !important; }
+.mod.u.off .body { fill: #55595c; }
+.mod.psu .body { fill: var(--psu); }
+.mod.term .body { fill: var(--term); }
+.mod.fin .body { fill: var(--fin); }
+.mod.fve .body { fill: var(--fve); }
+.mod.proj .body { fill: var(--proj); stroke-dasharray: 5 4; }
+.mod.free .body { fill: transparent; stroke-dasharray: 5 4; }
+.mod.free { cursor: default; }
+.hatchl { stroke: var(--line); stroke-width: 2; }
+.mt { font-size: 12.5px; font-weight: 800; text-anchor: middle; }
+.ms { font-size: 10px; text-anchor: middle; fill: var(--muted) !important; }
+.mt.xs { font-size: 9.5px; } .ms.xs { font-size: 7.5px; }
+.pin { fill: var(--paper); stroke: var(--modline); stroke-width: .8; }
+.mod.u .pin { fill: #9aa1a6; stroke: none; }
+.pl { font: 6px var(--font-num) !important; text-anchor: middle; fill: var(--muted) !important; }
+.sled { fill: #3a3f43; }
+.sled.on { fill: #ffb000; filter: drop-shadow(0 0 2px #ffb000); }
+.rk { fill: var(--mod); }
+
+/* wires: non-scaling so they stay visible when zoomed out */
+.w, .cab-w { fill: none; stroke-width: .9; vector-effect: non-scaling-stroke; stroke-linejoin: round; opacity: .7; }
+.cab-w { stroke-width: .8; opacity: .55; }
+.w:hover, .cab-w:hover { opacity: 1; stroke-width: 2.5; }
+.kL { stroke: var(--wL); } .kN { stroke: var(--wN); } .kV24 { stroke: var(--w24); } .kD { stroke: var(--wD); } .kTP { stroke: var(--wTP); } .kDC { stroke: var(--wDC); }
+.hw { fill: none; stroke-width: 3.2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 9 7; animation: flow .7s linear infinite; pointer-events: none; }
+.hw.kL { stroke: var(--hL); } .hw.kN { stroke: var(--hN); animation-direction: reverse; stroke-width: 2.2; } .hw.kV24 { stroke: var(--h24); } .hw.kD { stroke: var(--hD); } .hw.kTP { stroke: var(--hTP); }
+@keyframes flow { to { stroke-dashoffset: -16; } }
+.hp { fill: #fff; stroke: var(--hL); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.swl.kL, .swl.kN, .swl.kV24, .swl.kD, .swl.kTP { fill: none; stroke: var(--sel); stroke-width: 9; opacity: .28; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+/* FVE */
+.roof { fill: #6b5446; opacity: .25; }
+.panel { fill: #1f3550; stroke: #6f8fb3; stroke-width: 1.5; }
+.night .panel { fill: #141c26; }
+.sun { cursor: pointer; }
+.sunc { fill: #ffc83d; stroke: #e0a100; stroke-width: 2; }
+.ray { stroke: #ffc83d; stroke-width: 6; stroke-linecap: round; }
+.night .sunc { fill: #50565b; stroke: #50565b; }
+.night .ray { stroke: #50565b; opacity: .3; }
+.box { fill: var(--mod); stroke: var(--cabline); stroke-width: 2; }
+.fve { cursor: pointer; }
+.fve:hover .box { stroke: var(--accent); stroke-width: 3; }
+.epsb { fill: var(--fve); }
+.invb { fill: var(--mod); }
+.lcd { fill: #1d2a22; }
+.lcdt { font: 600 15px var(--font-num) !important; fill: #8ef0a8 !important; text-anchor: middle; }
+.lcds { font: 500 12px var(--font-num) !important; fill: #8ef0a8 !important; text-anchor: middle; }
+.lcds.dark { fill: var(--ink) !important; font-size: 14px !important; }
+.socbg { fill: var(--paper); stroke: var(--modline); }
+.soc { fill: #3fbf6a; transition: height .3s, y .3s; }
+.soct { font: 600 24px var(--font-num) !important; text-anchor: middle; }
+.patr { fill: var(--paper); stroke: var(--modline); }
+.patr.on { fill: #ff7a4d; }
+.fl-base { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .35; }
+.fl { fill: none; stroke-width: 6; vector-effect: non-scaling-stroke; opacity: 0; stroke-dasharray: 12 10; stroke-linecap: round; stroke-linejoin: round; cursor: help; }
+.fl.on { opacity: .95; animation: flow2 1s linear infinite; }
+.fl.rev { animation-direction: reverse; }
+.fl.kDC { stroke: var(--hDC); } .fl.kL { stroke: var(--hL); } .fl.kD { stroke: var(--hD); stroke-dasharray: 4 6; }
+.fl-base.kDC { stroke: var(--hDC); } .fl-base.kL { stroke: var(--wL); } .fl-base.kD { stroke: var(--wD); stroke-dasharray: 4 4; }
+@keyframes flow2 { to { stroke-dashoffset: -22; } }
+.fll { font: 600 15px var(--font-num) !important; fill: var(--ink) !important; paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+
+/* ---- panel */
+#panel, #energy, #tip { box-sizing: border-box; }
+#panel { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); width: 330px; max-width: calc(100vw - 24px);
+  max-height: calc(100% - 80px - env(safe-area-inset-top, 0px)); overflow: auto; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 5; }
+#panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+#panel h1 { margin: 0; font-size: 15px; font-weight: 800; }
+#panel h1 small { display: block; font-weight: 400; font-size: 11px; color: var(--muted); margin-top: 2px; }
+#panel nav { display: flex; gap: 10px; font-size: 11px; font-weight: 600; }
+#panel nav a { color: var(--accent); text-decoration: none; }
+#panel.collapsed > :not(header) { display: none; }
+.sec { display: flex; flex-direction: column; gap: 7px; }
+.cap { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+button, input[type=search] { font: 600 12px var(--font-ui); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.on { background: var(--frame); color: var(--on-frame); border-color: var(--frame); }
+#sun.on { background: #f5b301; border-color: #f5b301; color: #23272a; }
+#grid.on { background: #d93b3b; border-color: #d93b3b; color: #fff; }
+input[type=search] { width: 100%; cursor: text; font-weight: 400; }
+input[type=range] { flex: 1; accent-color: var(--accent); }
+label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; cursor: pointer; }
+.slider { display: flex; gap: 8px; align-items: center; font-size: 12px; }
+.slider output { font-family: var(--font-num); min-width: 42px; text-align: right; }
+#info h3 { margin: 0 0 4px; font-size: 14px; }
+#info .tag { font-size: 10px; font-weight: 600; color: var(--muted); background: var(--line); border-radius: 4px; padding: 1px 5px; vertical-align: 2px; }
+#info dl { display: grid; grid-template-columns: 84px 1fr; gap: 3px 8px; margin: 6px 0 0; font-size: 12px; }
+#info dt { color: var(--muted); }
+#info dd { margin: 0; }
+#info p { margin: 4px 0; font-size: 12px; }
+#info .sub, .muted { color: var(--muted); }
+#info .warn { background: rgba(240, 164, 0, 0.14); border-left: 3px solid #f0a400; padding: 4px 8px; border-radius: 3px; }
+.setp button { padding: 1px 8px; }
+#log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; }
+#log li { border-left: 2px solid var(--line); padding-left: 7px; }
+#log li:first-child { border-color: var(--accent); }
+#log time { font-family: var(--font-num); color: var(--muted); font-size: 10px; }
+#log em { color: #c0392b; font-style: normal; }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 11px; }
+.legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.hint { font-size: 11px; color: var(--muted); }
+#energy { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 16px; align-items: center;
+  background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px;
+  font-size: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 4; white-space: nowrap; max-width: calc(100vw - 24px); overflow-x: auto; }
+#energy span { color: var(--muted); }
+#energy b { font-family: var(--font-num); font-weight: 500; margin-left: 4px; }
+#energy.alert #e-state { color: #d93b3b; }
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--frame); color: var(--on-frame); font-size: 12px; padding: 5px 8px; border-radius: 5px; max-width: 290px; }
+@media (max-width: 700px) {
+  #panel { width: calc(100vw - 24px); max-height: 46vh; }
+  #energy { gap: 10px; font-size: 11px; left: 12px; right: 12px; transform: none; }
+}
+</style>
+</head>
+<body>
+<svg id="sv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-label="Schéma elektroinstalace"></svg>
+<div id="loading">Načítám schéma…</div>
+
+<div id="panel">
+  <header>
+    <h1>Nemošice 77 · elektro<small>od tlačítka v místnosti po relé v RH1 a RH2, kabel po kabelu</small></h1>
+    <nav><a href="../">Rozcestník</a><a href="../3d/">3D model</a><button id="collapse" title="Sbalit panel" style="padding:0 6px">–</button></nav>
+  </header>
+  <div class="sec">
+    <div class="cap">Scénář</div>
+    <div class="row"><button id="sun" class="on">Slunce svítí</button><button id="grid">Síť v pořádku</button><button id="wind">Vítr</button></div>
+    <div class="slider"><span>Slunce</span><input id="sunpct" type="range" min="5" max="100" step="5" value="70"><output id="sunpctv"></output></div>
+    <label class="chk"><input id="epsl" type="checkbox" checked> Světla na EPS (návrh, jistič E4)</label>
+    <label class="chk"><input id="heat" type="checkbox" checked> Topná sezóna (termostaty v Mervisu)</label>
+    <div class="row"><button id="alloff">Centrál vypnout</button></div>
+  </div>
+  <div class="sec">
+    <div class="cap">Pohled</div>
+    <div class="row"><button data-view="all">Celek</button><button data-view="rooms">Místnosti</button><button data-view="rh2">RH2</button><button data-view="rh1">RH1</button><button data-view="fve">FVE</button></div>
+    <input id="q" type="search" list="ids" placeholder="Najít kabel nebo prvek (např. S3.a-T2, ZV4, Z3)">
+    <datalist id="ids"></datalist>
+    <div class="hint">Kolečko = zoom, tažení = posun. Klik na tlačítko = stisk, na světlo = ovládání z HA.</div>
+  </div>
+  <div class="sec"><div class="cap">Vybraný prvek</div><div id="info"><p class="muted">Najeď nebo klikni na prvek.</p></div></div>
+  <div class="sec"><div class="cap">Co se stalo</div><ul id="log"></ul></div>
+  <div class="sec">
+    <div class="cap">Barvy</div>
+    <div class="legend">
+      <span><i style="background:var(--hL)"></i>230 V fáze</span><span><i style="background:var(--hN)"></i>N zpět</span>
+      <span><i style="background:var(--h24)"></i>24 V tlačítka, LED</span><span><i style="background:var(--hTP)"></i>24 V termopohony</span>
+      <span><i style="background:var(--hD)"></i>data, 1-Wire, LAN</span><span><i style="background:var(--hDC)"></i>DC z panelů</span>
+    </div>
+    <div class="hint">Stav k 16. 12. 2026. Jističe FA-SV1…9, smyčky podlahovky a FVE (stará nabídka) jsou orientační.</div>
+  </div>
+</div>
+<div id="energy">
+  <span>FVE<b id="e-pv"></b></span><span>Spotřeba<b id="e-house"></b></span><span>Baterie<b id="e-bat"></b></span><span>Síť<b id="e-grid"></b></span><span><b id="e-state"></b></span>
+</div>
+<div id="tip" hidden></div>
+<script type="module" src="app.js?v=202612161"></script>
+</body>
+</html>
