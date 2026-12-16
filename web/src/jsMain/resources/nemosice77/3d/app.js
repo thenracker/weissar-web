@@ -503,20 +503,21 @@ for (const r of M.roofwin) {
 // ---------------------------------------------------------------- doors (leaves open as drawn in plan)
 function addDoorLeaf(d, mat = 'walnut', hh = null, thick = 0.04, catFlap = false) {
   // leaf on a hinge pivot; closed by default, Space (walk) or click (orbit) swings it open as drawn in the plan
-  const H = hh || (d.hh - 0.02);
-  const a = d.h; const L = Math.hypot(d.c[0] - a[0], d.c[1] - a[1]) - 0.02;
+  // the leaf overlaps the opening by 1.5 cm on the sides and the top (rebated leaf over the frame), so no light shows round it
+  const H = hh || (d.hh + 0.01);
+  const a = d.h, dist = Math.hypot(d.c[0] - a[0], d.c[1] - a[1]), L = dist + 0.03;
   const angC = Math.atan2(d.c[1] - a[1], d.c[0] - a[0]), angO = Math.atan2(d.o[1] - a[1], d.o[0] - a[0]);
   let dA = angO - angC; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
   const piv = new THREE.Group(); piv.position.set(a[0], d.y, a[1]); G[d.y > 1 ? 'doors2' : 'doors1'].add(piv);
-  const g = new THREE.BoxGeometry(L, H, thick); g.translate(L / 2 + 0.01, H / 2 + 0.005, 0);
+  const g = new THREE.BoxGeometry(L, H, thick); g.translate(dist / 2, H / 2 + 0.005, 0);
   const meshes = [addMesh(g, mat, piv)];
   for (const s of [-1, 1]) {   // lever handles on both sides + roses
-    meshes.push(addBox('chrome_black', piv, 0.14, 0.018, 0.018, L - 0.13, 1.05, s * (thick / 2 + 0.045), 0, { collide: false }));
-    meshes.push(addBox('chrome_black', piv, 0.012, 0.018, 0.05, L - 0.07, 1.05, s * (thick / 2 + 0.02), 0, { collide: false }));
+    meshes.push(addBox('chrome_black', piv, 0.14, 0.018, 0.018, dist - 0.14, 1.05, s * (thick / 2 + 0.045), 0, { collide: false }));
+    meshes.push(addBox('chrome_black', piv, 0.012, 0.018, 0.05, dist - 0.08, 1.05, s * (thick / 2 + 0.02), 0, { collide: false }));
   }
   if (catFlap) {   // kočičí dvířka (dříve štěrbina O03) v dolní části křídla
-    meshes.push(addBox('steel_black', piv, 0.26, 0.24, thick + 0.02, L / 2 + 0.01, 0.20, 0, 0, { collide: false }));
-    meshes.push(addBox('anthracite_matte', piv, 0.20, 0.18, thick + 0.03, L / 2 + 0.01, 0.20, 0, 0, { collide: false, cast: false }));
+    meshes.push(addBox('steel_black', piv, 0.26, 0.24, thick + 0.02, dist / 2, 0.20, 0, 0, { collide: false }));
+    meshes.push(addBox('anthracite_matte', piv, 0.20, 0.18, thick + 0.03, dist / 2, 0.20, 0, 0, { collide: false, cast: false }));
   }
   return anim({ kind: 'door', meshes, speed: 0.9, apply: (t) => { piv.rotation.y = -(angC + dA * t); } });
 }
@@ -1100,10 +1101,10 @@ const labMat = (map) => { const m = new THREE.MeshBasicMaterial({ map }); m.user
   {
     const cab = (z0, z1, hgt, name, hs, inner) => {   // hs: +1 hinge on the south edge, -1 north (doors open away from each other)
       const y0 = top - hgt, zc = (z0 + z1) / 2, w = z1 - z0;
-      addMesh(new THREE.BoxGeometry(0.004, hgt, w).translate(wx + 0.002, y0 + hgt / 2, zc), new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.8 }), 'n1', { collide: false, cast: false });
+      addMesh(new THREE.BoxGeometry(0.004, hgt - 0.024, w - 0.024).translate(wx + 0.017, y0 + hgt / 2, zc), new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.8 }), 'n1', { collide: false, cast: false });
       for (const [sy, sz, cy, cz] of [[0.012, w, y0 + 0.006, zc], [0.012, w, top - 0.006, zc], [hgt, 0.012, y0 + hgt / 2, z0 + 0.006], [hgt, 0.012, y0 + hgt / 2, z1 - 0.006]])
         addBox(cabWhite, 'n1', D, sy, sz, wx + D / 2, cy, cz, 0, { collide: false });
-      inner(wx + 0.006, y0, z0, z1, hgt);
+      inner(wx + 0.02, y0, z0, z1, hgt);
       const piv = new THREE.Group(); piv.position.set(wx + D, y0, hs > 0 ? z1 : z0); G.n1.add(piv);
       const door = addMesh(new THREE.BoxGeometry(0.012, hgt, w).translate(0.006, hgt / 2, -hs * w / 2), cabWhite, piv, { collide: false });
       const lab = addMesh(new THREE.PlaneGeometry(0.12, 0.04).rotateY(Math.PI / 2).translate(0.0125, hgt - 0.08, -hs * w / 2), labMat(cabTex(240, 80, (g, W, H) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#222'; g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, H / 2 + 2); })), piv, { collide: false, cast: false });
@@ -1131,12 +1132,12 @@ const labMat = (map) => { const m = new THREE.MeshBasicMaterial({ map }); m.user
         const yr = y0 + hgt - 0.12 - row * 0.165;
         mg(MAT.steel_black, boxGeo(0.006, 0.035, z1 - z0 - 0.06, x + 0.003, yr + 0.045, (z0 + z1) / 2));
         if (row === 1) {   // Unipi Patron: wide grey module with a strip of relay LEDs RO 1–19
-          mg(MAT.steel_grey, new THREE.BoxGeometry(0.05, 0.11, 0.43).translate(x + 0.025, yr, (z0 + z1) / 2));
+          mg(MAT.steel_grey, new THREE.BoxGeometry(0.04, 0.11, 0.43).translate(x + 0.02, yr, (z0 + z1) / 2));
           for (let i = 1; i <= 19; i++) {
-            const m = addMesh(new THREE.BoxGeometry(0.006, 0.014, 0.014).translate(x + 0.053, yr + 0.03, z1 - 0.1 - (i - 1) * 0.02), new THREE.MeshBasicMaterial({ color: LED_OFF }), 'n1', { collide: false, cast: false });
+            const m = addMesh(new THREE.BoxGeometry(0.006, 0.014, 0.014).translate(x + 0.043, yr + 0.03, z1 - 0.1 - (i - 1) * 0.02), new THREE.MeshBasicMaterial({ color: LED_OFF }), 'n1', { collide: false, cast: false });
             RO_LED[i] = m;
           }
-          addMesh(new THREE.PlaneGeometry(0.4, 0.035).rotateY(Math.PI / 2).translate(x + 0.0515, yr - 0.02, (z0 + z1) / 2), labMat(cabTex(800, 70, (g, W, H) => { g.fillStyle = '#5a5e62'; g.fillRect(0, 0, W, H); g.fillStyle = '#eee'; g.font = 'bold 34px sans-serif'; g.textBaseline = 'middle'; g.fillText('Unipi Patron · RO 1–19', 12, H / 2); })), 'n1', { collide: false, cast: false });
+          addMesh(new THREE.PlaneGeometry(0.4, 0.035).rotateY(Math.PI / 2).translate(x + 0.0415, yr - 0.02, (z0 + z1) / 2), labMat(cabTex(800, 70, (g, W, H) => { g.fillStyle = '#5a5e62'; g.fillRect(0, 0, W, H); g.fillStyle = '#eee'; g.font = 'bold 34px sans-serif'; g.textBaseline = 'middle'; g.fillText('Unipi Patron · RO 1–19', 12, H / 2); })), 'n1', { collide: false, cast: false });
           continue;
         }
         const n = row < 3 ? 10 : row < 5 ? 12 : 0;
