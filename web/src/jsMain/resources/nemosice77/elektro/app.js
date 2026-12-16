@@ -1,6 +1,6 @@
 // RD Nemošice 77 – interactive wiring simulator (RH1 + RH2 + FVE).
 // Pure SVG + DOM, no dependencies. World coordinates are in "drawing units" (≈ px at zoom 1).
-import { ROOMS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND, SWITCH_LOOP } from './data.js?v=202612162';
+import { ROOMS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND, SWITCH_LOOP } from './data.js?v=202612163';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('sv');
@@ -52,13 +52,19 @@ const FLOW = {}; // flow id -> { el, lab }
 const devs = [];
 const dev = (d) => { DEV[d.id] = d; devs.push(d); return d; };
 BUTTONS.forEach(([id, room, place, old], i) => SW.has(id)
-  ? dev({ id, k: 'swc', room, place, old, light: id.split('-')[0], ct: 'CYKY-J 5×1,5 (smyčka vypínače)', grp: 'rh1' })
+  ? dev({ id, k: 'swc', room, place, old, light: id.split('-')[0], ct: 'CYKY-J 5×1,5 (dřív kabel tlačítka)', grp: 'rh1' })
   : dev({ id, k: 'btn', room, place, old, light: id.split('-')[0], di: ['P', i + 1], ct: 'CYKY-J 5×1,5', grp: '24' }));
 BLINDS.forEach(([zv, mroom, broom, old, note], i) => {
   const x = i < 6 ? 'X1' : 'X2', k = (i < 6 ? i : i - 6) + 1;
   dev({ id: zv + '-T', k: 'bbl', room: broom, old, blind: zv, di: [x, 2 * k - 1, 2 * k], ct: 'CYKY-J 5×1,5', grp: '24', note });
   dev({ id: zv + '-M', k: 'bl', room: mroom, blind: zv, ro: [x, 2 * k - 1, 2 * k], fin: i + 1, ct: 'CYKY-J 5×1,5', grp: '230', note });
 });
+// switch of each classic light (RH1 → switch → light)
+const SWITCH_OF = {};
+for (const [id, L] of Object.entries(LIGHTS)) if (L.classic) {
+  SWITCH_OF[id] = SWITCH_LOOP[id] || id + '-V';
+  if (!SWITCH_LOOP[id]) dev({ id: id + '-V', k: 'swc', room: L.room, place: 'u dveří', light: id, ct: 'CYKY-J 3×1,5 / 5×1,5', grp: 'rh1' });
+}
 for (const [id, L] of Object.entries(LIGHTS)) {
   dev({ id, k: L.classic ? 'ltc' : 'lt', room: L.room, L, ct: L.via && L.via[0] === 'Z' ? 'CYKY-J 5×1,5 (vede 24 V)' : 'CYKY-J 5×1,5', grp: L.classic ? 'rh1' : '230' });
 }
@@ -218,8 +224,7 @@ comp(R1, 3, 23, 4, 'BYP', 'bypass 1-0-2', 'servis EPS', 'brk fve', {}, 'Ruční 
 comp(R1, 3, 27, 2, 'KP', 'stykač', 'patrona', 'brk fve', { bot: ['T'], leds: true }, 'Stykač topné patrony v bojleru. Sepne při přebytcích, když je baterie plná.');
 comp(R1, 3, 29, 4, null, 'VOLNO', 'FVE rez.', 'free');
 comp(R1, 4, 0, 4, 'FRH2', 'FA RH2', 'napájení', 'brk', { top: ['in'], bot: ['out'] }, 'Napájení RH2 (zdroje Z1–Z8, Unipi). Je za EPS, takže logika domu jede i při výpadku sítě.');
-comp(R1, 4, 4, 4, 'XS1', 'svorky vyp.', 'koupelny, WC', 'term', { top: Object.keys(SWITCH_LOOP) }, 'Svorky smyček vypínačů: fáze z jističe jde kabelem k vypínači, sepnutá fáze se vrací na tuhle svorku a z ní kabelem ke světlu (hvězda zůstává, jen bez Unipi).');
-comp(R1, 4, 8, 25, null, 'VOLNO', 'rezerva FVE (2. baterie, wallbox), stmívače 230 V, další okruhy', 'free');
+comp(R1, 4, 4, 29, null, 'VOLNO', 'rezerva FVE (2. baterie, wallbox), stmívače 230 V, další okruhy', 'free');
 comp(R1, 5, 0, 4, 'NPE1', 'N / PE', 'přídavné', 'term np', { top: ['N'], bot: ['PE'] }, 'Přídavné svorkovnice N a PE.');
 comp(R1, 5, 4, 29, null, 'VOLNO', 'rezerva', 'free');
 
@@ -373,10 +378,8 @@ function drawDevice(d) {
       if (d.L.via && d.L.via[0] === 'Z') { lab = d.id + ' LED'; }
       break;
     case 'ltc':
-      d.glow = lampSym(g, cx + 4, cy);
-      E('path', { d: `M${cx - 24} ${cy + 8}L${cx - 14} ${cy + 1}`, class: 'cs' }, g);
-      E('circle', { cx: cx - 24, cy: cy + 8, r: 2.4, class: 'csd' }, g);
-      lab = d.id;
+      d.glow = lampSym(g, cx, cy);
+      lab = `${d.id} ×${d.L.n}`;
       break;
     case 'bl':
       E('rect', { x: cx - 16, y: cy - 16, width: 32, height: 30, rx: 2, class: 'win' }, g);
@@ -441,9 +444,9 @@ function targetOf(d) {
     case 'lt': return { pin: 'XL.t' + d.id, side: Rr2, cab: 'RH2' };
     case 'per': return { pin: 'XL.tPERGOLA', side: Rr2, cab: 'RH2' };
     case 'bl': return { pin: 'XL.t' + d.blind + 'u', pin2: 'XL.t' + d.blind + 'd', side: Rr2, cab: 'RH2' };
-    case 'fan': return LIGHTS[d.light].classic ? { pin: LIGHTS[d.light].fa + '.bout', side: L1x, cab: 'RH1' } : { pin: 'XL.t' + d.id, side: Rr2, cab: 'RH2' };
-    case 'ltc': return SWITCH_LOOP[d.id] ? { pin: 'XS1.t' + d.id, side: L1x, cab: 'RH1' } : { pin: d.L.fa + '.bout', side: L1x, cab: 'RH1' };
-    case 'swc': return { pin: LIGHTS[d.light].fa + '.bout', pin2: 'XS1.t' + d.light, side: L1x, cab: 'RH1' };
+    case 'fan': return LIGHTS[d.light].classic ? null : { pin: 'XL.t' + d.id, side: Rr2, cab: 'RH2' };
+    case 'ltc': return null; // fed from its switch, not from RH1
+    case 'swc': return { pin: LIGHTS[d.light].fa + '.bout', side: L1x, cab: 'RH1' };
   }
   return null;
 }
@@ -475,6 +478,18 @@ cables.forEach((c, i) => {
   d.cable = 'c:' + d.id;
   d.target = t;
 });
+// local cables in the room: switch → light, and switch → fan (fan with timer in parallel with the light)
+for (const [id] of Object.entries(SWITCH_OF)) {
+  const sw = DEV[SWITCH_OF[id]];
+  const loads = [DEV[id], ...FANS.filter((f) => f[2] === id).map((f) => DEV[f[0]])];
+  loads.forEach((l, k) => {
+    const y = Math.min(sw.cy, l.cy) - 25 - k * 3;
+    const w = wire('c:' + l.id, [[sw.cx - 4 + k * 4, sw.cy - 13], [sw.cx - 4 + k * 4, y], [l.cx - 4 + k * 4, y], [l.cx - 4 + k * 4, l.cy - 12]], 'L', 'dev:' + sw.id, 'dev:' + l.id, LY.cables, 'cab-w loc');
+    w.field = true;
+    l.cable = 'c:' + l.id;
+    l.from = sw.id;
+  });
+}
 T(LY.cables, TX + (N * SP) / 2, 120, 'svislá trasa', 'flt mid');
 T(LY.cables, TX + (N * SP) / 2, 138, N + ' kabelů do 1.06', 'cabs mid');
 
@@ -598,7 +613,7 @@ function lightP(id) {
   const L = LIGHTS[id];
   // during a grid outage the light breakers are fed from the EPS section (E4), not from QM
   const feed = S.mainBus ? 'w:bus' : 'w:EFI';
-  if (L.classic) return SWITCH_LOOP[id] ? [feed, 'c:' + SWITCH_LOOP[id], 'c:' + id, 'w:N1'] : [feed, 'c:' + id, 'w:N1'];
+  if (L.classic) return [feed, 'c:' + SWITCH_OF[id], 'c:' + id, 'w:N1'];
   const s = [feed, 'w:SV→' + id];
   if (L.via === 'K1') s.push('w:RO4→K1', 'w:SVK1', 'w:K1→XL');
   else if (L.via) s.push('w:RO→' + L.via, 'w:' + L.via + '→XL', 'w:RH2feed', 'w:FA2', 'w:EPS1', 'w:EFI');
@@ -678,7 +693,7 @@ function clickDevice(d, ev) {
     case 'btn': pressButton(d); break;
     case 'swc':
       S.relay[d.light] = !S.relay[d.light];
-      log(`${tag(d.id)} (${esc(roomName(d.room))}): klasický vypínač ${S.relay[d.light] ? 'sepne' : 'rozepne'} → fáze z ${tag('FA-' + LIGHTS[d.light].fa)} kabelem k vypínači a zpět na svorku XS1 v RH1 → kabel ${tag(d.light)} → ${esc(LIGHTS[d.light].desc)}. Bez Unipi.`);
+      log(`${tag(d.id)} (${esc(roomName(d.room))}): klasický vypínač ${S.relay[d.light] ? 'sepne' : 'rozepne'} → fáze z jističe ${tag('FA-' + LIGHTS[d.light].fa)} v RH1 kabelem k vypínači → od vypínače kabelem ke světlu ${tag(d.light)} (${esc(LIGHTS[d.light].desc)}). Bez Unipi.`);
       break;
     case 'bbl': pressBlind(d, ev.target.dataset.half || (ev.offsetY < 0 ? 'u' : 'u')); break;
     case 'lt':
@@ -686,10 +701,7 @@ function clickDevice(d, ev) {
       S.relay[d.id] = !S.relay[d.id];
       log(`${tag(d.id)} z aplikace: HA → Modbus TCP → Mervis ${S.relay[d.id] ? 'zapne' : 'vypne'} → ${lightChain(d.id)}.`);
       break;
-    case 'ltc':
-      S.relay[d.id] = !S.relay[d.id];
-      log(`${tag(d.id)}: klasický vypínač v místnosti, fáze přímo z jističe ${tag('FA-' + d.L.fa)} v RH1, bez Unipi.`);
-      break;
+    case 'ltc': clickDevice(DEV[SWITCH_OF[d.id]], ev); return;
     case 'bl': {
       const b = S.blind[d.blind];
       const btn = DEV[d.blind + '-T'];
@@ -981,11 +993,13 @@ function devInfo(d) {
       break;
     case 'swc':
       h += row('Umístění', esc(d.place));
-      h += row('Zapojení', `smyčka: fáze z FA-${L.fa} → vypínač → zpět na svorku XS1 v RH1 → kabel ${esc(d.light)}`);
+      h += row('Ovládá', `${esc(d.light)} · ${esc(L.desc)}`);
+      h += row('Zapojení', `jistič FA-${L.fa} v RH1 → kabel → vypínač → kabel → světlo ${esc(d.light)}${FANS.some((f) => f[2] === d.light) ? ' (+ ventilátor s časovačem)' : ''}`);
       h += row('Stav', lightOn(d.light) ? 'světlo svítí' : 'vypnuto');
       break;
     case 'ltc':
       h += row('Svítidla', esc(L.desc));
+      h += row('Napájení', `od vypínače ${esc(SWITCH_OF[d.id])} (z RH1 vede kabel jen k vypínači)`);
       h += row('Jistič', `FA-${L.fa} v RH1 (orientačně)`);
       h += row('Pozn.', esc(NOTE_CLASSIC));
       break;
