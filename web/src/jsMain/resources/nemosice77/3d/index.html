@@ -82,6 +82,8 @@ body.rendering #rbar { display: flex; }
 #zoom button { width: 40px; height: 40px; font-size: 20px; line-height: 1; background: var(--panel); padding: 0; }
 #hint { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-size: 13px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .15s; }
 #hint.show { opacity: 1; }
+#ehint { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); max-width: min(720px, 92vw); background: var(--panel); color: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font-size: 13px; line-height: 1.45; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#ehint.show { opacity: 1; }
 #hint kbd { font-family: var(--font-num); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
 #status { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); font-family: var(--font-num); font-size: 11px; color: #23272a; background: rgba(255,255,255,0.75); padding: 4px 8px; border-radius: 5px; z-index: 4; pointer-events: none; }
 #help { position: fixed; right: max(64px, calc(env(safe-area-inset-right, 0px) + 64px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 320px; max-width: calc(100vw - 90px); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 12px; line-height: 1.5; display: none; z-index: 6; }
@@ -183,6 +185,7 @@ body.ready #loading { display: none; }
     <li>Kolem domu: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> otáčení, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> posun, <kbd>Q</kbd>/<kbd>E</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> zoom</li>
     <li>Chůze: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> nebo šipky, tažením se rozhlížíš. Zdi, nábytek i schody mají kolize, s držením <kbd>Shift</kbd> procházíš zdmi i zavřenými dveřmi.</li>
     <li>Dveře jsou zavřené. Zamiř na dveře, portál, bránu nebo závěs a stiskni <kbd>Mezerník</kbd> (nebo <kbd>E</kbd>). Kolem domu stačí na ně kliknout.</li>
+    <li>Vypínače u dveří a rozvaděče RH1/RH2 v technické 1.06 fungují stejně. Po stisku se nahoře ukáže, kudy jde signál (tlačítko → Unipi → relé → světlo, nebo jistič → vypínač → světlo). V RH2 svítí kontrolky sepnutých relé.</li>
     <li><kbd>F</kbd> přepne chůzi, <kbd>P</kbd> foto režim</li>
   </ul>
 </div>
@@ -201,7 +204,7 @@ body.ready #loading { display: none; }
 window.__CFG = {"mode":"exterior","startPreset":0};
 try {
   window.__MODEL = await (await fetch('model.json?v=202612042220')).json();
-  await import('./app.js?v=202612062309');
+  await import('./app.js?v=202612165');
 } catch (e) {
   console.error(e);
   document.getElementById('loading').textContent = 'Model se nepodařilo načíst: ' + e.message;

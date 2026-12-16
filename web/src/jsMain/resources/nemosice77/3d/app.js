@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBVH, acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
+import { LIGHTS, BUTTONS, FANS } from '../elektro/data.js?v=202612164';
 
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -316,7 +317,7 @@ function animTick(dt) {
   for (const o of ANIM) {
     if (o.t === o.target) continue;
     o.t = o.target > o.t ? Math.min(o.target, o.t + dt * o.speed) : Math.max(o.target, o.t - dt * o.speed);
-    o.apply(ease(o.t)); any = true; if (o.t === o.target) ended = true;
+    o.apply(ease(o.t)); any = true; if (o.t === o.target && !o.noCollide) ended = true;
   }
   if (any) { needsRender = true; renderer.shadowMap.needsUpdate = true; ptDirty = true; ptReset = true; }
   if (ended) buildCollider();
@@ -899,7 +900,8 @@ for (const r of M.rooms) {
   const rx = pendant ? 15.8 : r.x, rz = pendant ? 6.2 : r.z;   // the 1.09 pendant hangs over the dining table
   const yL = pendant ? 2.45 : yC;
   const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.position.set(rx, yL, rz); G.lights.add(l); roomLights.push(l);
-  const cat = r.y === 0 ? 'L1s' : 'L2s'; l.userData.cat = cat; const lm = MAT['lamp_' + cat];
+  const cat = r.y === 0 ? 'L1s' : 'L2s'; l.userData.cat = cat; l.userData.room = r.id;
+  const lm = MAT['lamp_r_' + r.id] = MAT.lampOn.clone();   // own material: each room's light follows its wall switch
   const grpL = r.y === 0 ? (pendant ? 'n1' : 'slab') : 'roofin';
   if (pendant) {
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.28, 0.22, 24, 1, true), MAT.steel_black); lamp.position.set(rx, yL + 0.12, rz); G.n1.add(lamp);
@@ -918,7 +920,7 @@ for (const [x, y, z] of [[4.85, 2.2, 9.8], [18.15, 2.2, 3.0], [18.15, 2.2, 6.4],
 // Night lighting: 26 point lights made every pixel loop over all of them (nights ran at half the frame rate).
 // The fixtures above are only light *sources*; a fixed pool of 6 lights is placed at the sources nearest to the camera
 // (same floor first). A fixed count means no shader recompiles while walking around.
-const LSRC = [...roomLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 18, cat: l.userData.cat })), ...extLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 12, cat: 'Lext' }))];
+const LSRC = [...roomLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 18, cat: l.userData.cat, room: l.userData.room })), ...extLights.map(l => ({ p: l.position.clone(), c: l.color.clone(), i: 12, cat: 'Lext' }))];
 // wall lights and orientation night lights, placed on the real walls by casting rays from the room's label point
 const lrand = (() => { let q = 12345; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();   // own RNG: keeps the furniture's random sequence unchanged
 const wallMeshes = [...G.n1.children, ...G.n2.children].filter(m => m.isMesh), wallRay = new THREE.Raycaster();
@@ -970,21 +972,188 @@ for (const c of [[[8.85, 4.8, 0, 1], [8.85, 4.8, 0, -1]], [[8.0, 4.8, -1, 0], [1
 for (const l of [...roomLights, ...extLights]) G.lights.remove(l);
 const LPOOL = []; for (let k = 0; k < 6; k++) { const l = new THREE.PointLight(0xffd8a8, 0, 0, 2); l.visible = false; G.lights.add(l); LPOOL.push(l); }
 let isNight = false, lightsAt = new THREE.Vector3(1e9, 0, 0);
+// OVR: room id -> on/off set by its wall switch; without it a room light follows the night + category checkbox
+const OVR = {};
+const srcOn = (s) => (s.room && s.room in OVR ? OVR[s.room] : isNight && state[s.cat]);
+const anyOvr = () => Object.values(OVR).some(Boolean);
 function updateLights() {
   for (const c of LCATS) MAT['lamp_' + c].emissiveIntensity = isNight && state[c] ? (c.endsWith('a') ? 2 : 3) : 0;
+  for (const l of roomLights) { const id = l.userData.room; MAT['lamp_r_' + id].emissiveIntensity = srcOn({ room: id, cat: l.userData.cat }) ? 3 : 0; }
+  const vis = isNight || anyOvr(); for (const l of LPOOL) l.visible = vis;
+  if (typeof updateCabinet === 'function') updateCabinet();
   MAT.lampOn.emissiveIntensity = isNight ? 3 : 0;
   if (typeof FIRE !== 'undefined') FIRE.set(state.fire);
   assignLights(true);
 }
 function assignLights(force) {
-  if (!isNight) return; const cp = camera.position;
+  if (!LPOOL[0].visible) return; const cp = camera.position;
   if (!force && cp.distanceToSquared(lightsAt) < 0.25) return; lightsAt.copy(cp);
   const score = (s) => (s.p.distanceToSquared(cp) + (Math.abs(s.p.y - cp.y) > 2.2 ? 40 : 0)) / Math.sqrt(s.i / 18);   // strong lights count from farther
-  const pick = LSRC.filter(s => state[s.cat]).sort((a, b) => score(a) - score(b));
+  const pick = LSRC.filter(srcOn).sort((a, b) => score(a) - score(b));
   LPOOL.forEach((l, k) => { const s = pick[k]; if (s) { l.position.copy(s.p); l.color.copy(s.c); l.intensity = s.i; } else l.intensity = 0; });
   if (typeof ptDirty !== 'undefined') ptDirty = true; renderer.shadowMap.needsUpdate = true;
 }
 
+// ---------------------------------------------------------------- wall switches + RH1/RH2 (same wiring as /nemosice77/elektro)
+// Each room with a ceiling light gets one switch by its door, on the latch side, 1.2 m above the floor. Unipi rooms: push button
+// → +24 V → Patron DI → Mervis → relay RO in RH2 → phase from the RH1 breaker → light. Bathrooms, WCs, technická, prádelna,
+// spíž: classic rocker straight on the RH1 breaker (RH1 → switch → light). The cabinets sit on the west wall of 1.06.
+// refresh the wall list: partitions added after the light fixtures were placed (2.NP) must count too
+wallMeshes.length = 0; for (const m of [...G.n1.children, ...G.n2.children]) if (m.isMesh) wallMeshes.push(m);
+const LIT_ROOMS = roomLights.map((l) => l.userData.room);
+const mainCircuit = (room) => Object.keys(LIGHTS).find((k) => LIGHTS[k].room === room && !LIGHTS[k].via?.startsWith('Z'));
+const roomTitle = (id) => `${id} ${ROOM[id].name.split(' –')[0]}`;
+// a door serves a room when the room's label point is visible from the door opening on that side (no wall in between)
+function doorsOf(room) {
+  const r = ROOM[room], out = [];
+  for (const d of M.doors) {
+    if (d.ext || Math.abs(r.y - d.y) > 1) continue;
+    const u = [d.c[0] - d.h[0], d.c[1] - d.h[1]], L = Math.hypot(...u); u[0] /= L; u[1] /= L;
+    const n = [-u[1], u[0]], m = [(d.h[0] + d.c[0]) / 2, (d.h[1] + d.c[1]) / 2];
+    const s = Math.sign((r.x - m[0]) * n[0] + (r.z - m[1]) * n[1]) || 1;
+    const sx = m[0] + n[0] * s * 0.15, sz = m[1] + n[1] * s * 0.15, dx = r.x - sx, dz = r.z - sz, dist = Math.hypot(dx, dz);
+    const sees = (q) => { const ex = q.x - sx, ez = q.z - sz, e = Math.hypot(ex, ez); return e < 0.01 || !wallHit(sx, r.y + 1.0, sz, ex / e, ez / e, e); };
+    if (!sees(r)) continue;
+    if (M.rooms.some((q) => q !== r && Math.abs(q.y - r.y) < 1 && Math.sign((q.x - m[0]) * n[0] + (q.z - m[1]) * n[1]) === s && Math.hypot(q.x - sx, q.z - sz) < dist && sees(q))) continue;
+    out.push({ d, s, u, n, dist });
+  }
+  return out.sort((a, b) => a.dist - b.dist);
+}
+const USED = [];
+// hand-placed spots where the door heuristic picks the wrong room (start point inside the room + direction to the wall)
+const SW_AT = {
+  '1.01': [[5.81, 10.4, -1, 0]],                                // by the front door, latch side
+  '1.09': [[14.3, 1.0, 0, -1], [15.5, 1.0, 0, -1], [13.9, 4.5, -1, 0]],
+  '2.01': [[3.7, 3.65, 0, 1]], '2.02': [[5.4, 3.75, 1, 0], [5.1, 3.75, -1, 0], [5.27, 3.0, 1, 0], [5.27, 3.0, -1, 0]], '2.06': [[3.7, 5.67, 0, -1]],
+};
+const SW = {};   // room id -> { o: anim, ckt, classic, btn, di }
+const swMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.45 });
+const swEdge = new THREE.MeshStandardMaterial({ color: 0xdedbd5, roughness: 0.5 });
+function placeSwitch(room) {
+  const ckt = mainCircuit(room); if (!ckt) return;
+  const r = ROOM[room], y = r.y + 1.2;
+  let h = null;
+  const free = (q) => !USED.some((p) => p.distanceTo(q) < 0.15);
+  const seesRoom = (q, nn) => { const sx = q.x + nn.x * 0.05, sz = q.z + nn.z * 0.05, dx = r.x - sx, dz = r.z - sz, e = Math.hypot(dx, dz); return !wallHit(sx, y, sz, dx / e, dz / e, e); };
+  for (const [px, pz, dx, dz] of SW_AT[room] || []) { const q = solidWall(px, y, pz, dx, dz, 0.8, 0.06, 0.06); if (q && free(q.p)) { h = q; break; } }
+  const ds = h ? [] : doorsOf(room);
+  const tries = [...ds.map((x) => [x, x.s, true]), ...ds.slice(0, 1).map((x) => [x, -x.s, false])];
+  for (const [x, s, inside] of tries) {
+    const { d, u, n } = x;
+    for (const [base, k] of [[d.c, 0.16], [d.c, 0.3], [d.h, -0.16], [d.h, -0.3]]) {
+      const px = base[0] + u[0] * k + n[0] * s * 0.35, pz = base[1] + u[1] * k + n[1] * s * 0.35;
+      const q = solidWall(px, y, pz, -n[0] * s, -n[1] * s, 0.6, 0.06, 0.06);
+      if (q && free(q.p) && (!inside || seesRoom(q.p, q.n))) { h = q; break; }
+    }
+    if (h) break;
+  }
+  if (!h) for (const [dx, dz] of [[-1, 0], [0, -1], [1, 0], [0, 1]]) { h = solidWall(r.x, y, r.z, dx, dz, 9, 0.06, 0.06); if (h) break; }   // open rooms: nearest solid wall from the label point
+  if (!h) return;
+  USED.push(h.p.clone());
+  const L = LIGHTS[ckt], classic = !!L.classic, ry = Math.atan2(h.n.x, h.n.z), grp = r.y > 1 ? 'n2' : 'n1';
+  const piv = new THREE.Group(); piv.position.copy(h.p); piv.rotation.y = ry; G[grp].add(piv);
+  const plate = addMesh(new THREE.BoxGeometry(0.086, 0.086, 0.01).translate(0, 0, 0.005), swEdge, piv, { collide: false, cast: false });
+  const key = addMesh(new THREE.BoxGeometry(classic ? 0.056 : 0.05, classic ? 0.056 : 0.05, 0.008).translate(0, 0, 0.004), swMat, new THREE.Group(), { collide: false, cast: false });
+  const kg = key.parent; kg.position.z = 0.01; piv.add(kg);
+  const bi = BUTTONS.findIndex((b) => b[0].startsWith(ckt + '-T') && b[1] === room);
+  const btnI = bi >= 0 ? bi : BUTTONS.findIndex((b) => b[0].startsWith(ckt + '-T'));
+  const sw = SW[room] = { ckt, classic, btn: btnI >= 0 ? BUTTONS[btnI][0] : null, di: btnI + 1 };
+  sw.o = anim({ kind: 'switch', meshes: [plate, key], speed: classic ? 8 : 12, noCollide: true,
+    apply: (t) => { if (classic) kg.rotation.x = (t - 0.5) * 0.22; else kg.position.z = 0.01 - 0.004 * t; },
+    hint: () => `${roomOn(room) ? 'zhasnout' : 'rozsvítit'} · ${classic ? 'vypínač' : 'tlačítko'} ${roomTitle(room)}`,
+    use: () => pressSwitch(room) });
+  if (classic) { sw.o.t = sw.o.target = roomOn(room) ? 1 : 0; sw.o.apply(ease(sw.o.t)); }
+}
+const roomOn = (id) => srcOn({ room: id, cat: ROOM[id].y > 1 ? 'L2s' : 'L1s' });
+for (const id of LIT_ROOMS) placeSwitch(id);
+
+const ehint = document.createElement('div'); ehint.id = 'ehint'; document.body.appendChild(ehint);
+let ehintT = 0;
+function pressSwitch(room) {
+  const sw = SW[room], L = LIGHTS[sw.ckt], on = !roomOn(room);
+  OVR[room] = on;
+  if (sw.classic) setAnim(sw.o, on); else { setAnim(sw.o, true); setTimeout(() => setAnim(sw.o, false), 160); }
+  flashFA = { fa: L.fa, until: performance.now() + 4000 };
+  const fan = FANS.some((f) => f[2] === sw.ckt);
+  ehint.innerHTML = sw.classic
+    ? `<b>${roomTitle(room)}</b> · klasický vypínač ${on ? 'sepne' : 'rozepne'}: fáze z jističe <b>FA-${L.fa}</b> v RH1 → kabel k vypínači → kabel ke světlu ${sw.ckt}: ${L.desc}${fan ? ' + ventilátor s časovačem' : ''}. Bez Unipi.`
+    : `<b>${roomTitle(room)}</b> · tlačítko ${sw.btn}: +24 V ze zdroje Z2 → Patron <b>DI ${sw.di}</b> → Mervis ${on ? 'sepne' : 'rozepne'} relé <b>RO ${L.ro}</b> v RH2 → ${L.via === 'K1' ? `cívka stykače K1, K1 ${on ? 'sepne' : 'rozepne'} fázi` : 'relé pustí fázi'} z jističe <b>FA-${L.fa}</b> (RH1) → svorka XL → kabel → ${sw.ckt}: ${L.desc}.`;
+  ehint.classList.add('show'); clearTimeout(ehintT); ehintT = setTimeout(() => ehint.classList.remove('show'), 7000);
+  updateLights(); assignLights(true); needsRender = true;
+}
+
+// RH1 (Eaton BF-U6/198, 760 × 1080) and RH2 (BF-U-3S-6/144, 587.5 × 1068) on the west wall of 1.06, top edges flush,
+// a 100 mm pier between them, RH2 south of RH1. Door opens like the room doors; RH2 shows the Patron relay LEDs.
+let flashFA = null;
+const RO_LED = {}, FA_MOD = {};
+const MG = new Map(), mg = (mat, g) => { if (!MG.has(mat)) MG.set(mat, []); MG.get(mat).push(g); };
+const LED_OFF = 0x26331f, LED_ON = 0x5dff6e;   // own unlit material per LED; static meshes get merged, so the colour changes, not the material
+const cabWhite = new THREE.MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.4, metalness: 0.1 });   // Eaton BF-U: RAL 9016
+const modMat = new THREE.MeshStandardMaterial({ color: 0xf2f1ec, roughness: 0.55 });
+const cabTex = (w, h, draw) => canvasTex(w, h, draw);
+const labMat = (map) => { const m = new THREE.MeshBasicMaterial({ map }); m.userData.ownUV = true; return m; };
+{
+  const top = 1.95;
+  // Petr 16. 12. 2026 (photo): the west wall of 1.06 is one flat wall; the full-height recess from the DPS plan (z 1.36–2.30) is not there
+  addBox('plaster', 'n1', 0.17, C.CEIL1, 0.95, 8.135, C.CEIL1 / 2, 1.83);
+  const wx = wallHit(8.8, 1.4, 1.0, -1, 0, 2)?.p.x ?? 8.22, D = 0.07;   // wall face; cabinets drawn 7 cm deep on it
+  {
+    const cab = (z0, z1, hgt, name, hs, inner) => {   // hs: +1 hinge on the south edge, -1 north (doors open away from each other)
+      const y0 = top - hgt, zc = (z0 + z1) / 2, w = z1 - z0;
+      addMesh(new THREE.BoxGeometry(0.004, hgt, w).translate(wx + 0.002, y0 + hgt / 2, zc), new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.8 }), 'n1', { collide: false, cast: false });
+      for (const [sy, sz, cy, cz] of [[0.012, w, y0 + 0.006, zc], [0.012, w, top - 0.006, zc], [hgt, 0.012, y0 + hgt / 2, z0 + 0.006], [hgt, 0.012, y0 + hgt / 2, z1 - 0.006]])
+        addBox(cabWhite, 'n1', D, sy, sz, wx + D / 2, cy, cz, 0, { collide: false });
+      inner(wx + 0.006, y0, z0, z1, hgt);
+      const piv = new THREE.Group(); piv.position.set(wx + D, y0, hs > 0 ? z1 : z0); G.n1.add(piv);
+      const door = addMesh(new THREE.BoxGeometry(0.012, hgt, w).translate(0.006, hgt / 2, -hs * w / 2), cabWhite, piv, { collide: false });
+      const lab = addMesh(new THREE.PlaneGeometry(0.12, 0.04).rotateY(Math.PI / 2).translate(0.0125, hgt - 0.08, -hs * w / 2), labMat(cabTex(240, 80, (g, W, H) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, W, H); g.fillStyle = '#222'; g.font = 'bold 52px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, H / 2 + 2); })), piv, { collide: false, cast: false });
+      anim({ kind: 'cab', meshes: [door, lab], speed: 1.1, noCollide: true, apply: (t) => { piv.rotation.y = hs * 1.62 * t; } });
+    };
+    // RH1: 6 rows; row 1 = main switch + light breakers FA-SV1..9 (marked), the rest generic modules
+    cab(1.50, 2.26, 1.08, 'RH1', -1, (x, y0, z0, z1, hgt) => {
+      for (let row = 0; row < 6; row++) {
+        const yr = y0 + hgt - 0.12 - row * 0.165;
+        mg(MAT.steel_black, boxGeo(0.006, 0.035, z1 - z0 - 0.08, x + 0.003, yr + 0.045, (z0 + z1) / 2));
+        for (let k = 0; k < 18; k++) {
+          const z = z1 - 0.06 - k * 0.0355; if (z < z0 + 0.05) break;
+          const fa = row === 1 && k >= 2 && k <= 10 ? 'SV' + (k - 1) : null;
+          const mat = fa ? (FA_MOD[fa] = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, emissive: 0xff8a2a, emissiveIntensity: 0, roughness: 0.5 })) : modMat;
+          if (row > 3 && k > 9) continue;
+          const g = new THREE.BoxGeometry(0.045, 0.09, 0.0175).translate(x + 0.0225, yr, z);
+          if (fa) addMesh(g, mat, 'n1', { collide: false, cast: false }); else mg(modMat, g);
+        }
+      }
+      addMesh(new THREE.PlaneGeometry(0.3, 0.03).rotateY(Math.PI / 2).translate(x + 0.047, y0 + hgt - 0.12 - 0.165 - 0.065, z1 - 0.06 - 6 * 0.0355), labMat(cabTex(600, 60, (g, W, H) => { g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#333'; g.font = '30px sans-serif'; g.textBaseline = 'middle'; for (let i = 0; i < 9; i++) g.fillText('SV' + (i + 1), 4 + i * 66, H / 2); })), 'n1', { collide: false, cast: false });
+    });
+    // RH2: rows 1–3 24 V (sources, Patron with RO LEDs, xS11), rows 4–6 230 V
+    cab(2.36, 2.95, 1.068, 'RH2', 1, (x, y0, z0, z1, hgt) => {
+      for (let row = 0; row < 6; row++) {
+        const yr = y0 + hgt - 0.12 - row * 0.165;
+        mg(MAT.steel_black, boxGeo(0.006, 0.035, z1 - z0 - 0.06, x + 0.003, yr + 0.045, (z0 + z1) / 2));
+        if (row === 1) {   // Unipi Patron: wide grey module with a strip of relay LEDs RO 1–19
+          mg(MAT.steel_grey, new THREE.BoxGeometry(0.05, 0.11, 0.43).translate(x + 0.025, yr, (z0 + z1) / 2));
+          for (let i = 1; i <= 19; i++) {
+            const m = addMesh(new THREE.BoxGeometry(0.006, 0.014, 0.014).translate(x + 0.053, yr + 0.03, z1 - 0.1 - (i - 1) * 0.02), new THREE.MeshBasicMaterial({ color: LED_OFF }), 'n1', { collide: false, cast: false });
+            RO_LED[i] = m;
+          }
+          addMesh(new THREE.PlaneGeometry(0.4, 0.035).rotateY(Math.PI / 2).translate(x + 0.0515, yr - 0.02, (z0 + z1) / 2), labMat(cabTex(800, 70, (g, W, H) => { g.fillStyle = '#5a5e62'; g.fillRect(0, 0, W, H); g.fillStyle = '#eee'; g.font = 'bold 34px sans-serif'; g.textBaseline = 'middle'; g.fillText('Unipi Patron · RO 1–19', 12, H / 2); })), 'n1', { collide: false, cast: false });
+          continue;
+        }
+        const n = row < 3 ? 10 : row < 5 ? 12 : 0;
+        for (let k = 0; k < n; k++) mg(row === 0 ? MAT.steel_grey : modMat, new THREE.BoxGeometry(0.045, 0.09, 0.034).translate(x + 0.0225, yr, z1 - 0.06 - k * 0.04));
+      }
+    });
+  }
+  for (const [mat, gs] of MG) addMesh(mergeGeometries(gs), mat, 'n1', { collide: false, cast: false });   // DIN modules: a few draw calls instead of ~200
+}
+function updateCabinet() {
+  const on = {};
+  for (const id of LIT_ROOMS) { const c = mainCircuit(id); if (c && LIGHTS[c].ro && roomOn(id)) on[LIGHTS[c].ro] = true; }
+  for (const i in RO_LED) RO_LED[i].material.color.setHex(on[i] ? LED_ON : LED_OFF);
+  const t = performance.now();
+  for (const fa in FA_MOD) FA_MOD[fa].emissiveIntensity = flashFA && flashFA.fa === fa && t < flashFA.until ? 0.9 : 0;
+  if (flashFA && t < flashFA.until) setTimeout(() => { updateCabinet(); needsRender = true; }, flashFA.until - t + 20);
+}
 // ---------------------------------------------------------------- sky (equirect, CPU) + sun position
 const SKY_W = 512, SKY_H = 256;
 const skyData = new Float32Array(SKY_W * SKY_H * 4);
@@ -1066,7 +1235,7 @@ function updateSun() {
   sun.intensity = 3.2 * day; sun.color.setRGB(1, 0.80 + 0.18 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5), 0.62 + 0.36 * THREE.MathUtils.smoothstep(sp.alt, 0, 0.5));
   sun.castShadow = state.shadows && day > 0.01;
   const night = sp.alt < -0.035;
-  isNight = night; for (const l of LPOOL) l.visible = night;
+  isNight = night;
   renderer.shadowMap.needsUpdate = true; needsRender = true;
   updateLights();
   buildSky();
@@ -1173,8 +1342,9 @@ function aimAt(ndc, maxD) {
   if (wall && wall.distance < hit.distance - 0.12) return null;
   return hit.object.userData.anim || null;
 }
-const NAMES = { door: ['otevřít dveře', 'zavřít dveře'], portal: ['otevřít portál', 'zavřít portál'], gate: ['otevřít bránu', 'zavřít bránu'], curtain: ['zatáhnout závěs', 'roztáhnout závěs'] };
+const NAMES = { door: ['otevřít dveře', 'zavřít dveře'], portal: ['otevřít portál', 'zavřít portál'], gate: ['otevřít bránu', 'zavřít bránu'], curtain: ['zatáhnout závěs', 'roztáhnout závěs'], cab: ['otevřít rozvaděč', 'zavřít rozvaděč'] };
 function toggleAnim(o) {
+  if (o.use) { o.use(); updateHint(true); return; }
   setAnim(o, o.target < 0.5);
   if (o.key) { state[o.key] = o.target > 0.5; document.querySelectorAll(`[data-t="${o.key}"]`).forEach(el => { el.checked = state[o.key]; }); }
   updateHint(true);
@@ -1184,7 +1354,7 @@ let hintFor = null;
 function updateHint(force) {
   const o = state.mode === 'walk' ? aimAt(new THREE.Vector2(0, 0), 2.8) : null;
   if (o === hintFor && !force) return; hintFor = o;
-  hintEl.innerHTML = o ? `<kbd>Mezerník</kbd> ${NAMES[o.kind][o.target > 0.5 ? 1 : 0]}` : '';
+  hintEl.innerHTML = o ? `<kbd>Mezerník</kbd> ${o.hint ? o.hint() : NAMES[o.kind][o.target > 0.5 ? 1 : 0]}` : '';
   hintEl.classList.toggle('show', !!o);
 }
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1669,7 +1839,7 @@ function buildUI() {
   PRESETS.forEach((p, i) => { const o = document.createElement('option'); o.value = i; o.textContent = (p.room ? '🏠 ' : '') + p.name; sel.appendChild(o); });
   sel.onchange = () => goPreset(+sel.value);
   document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
-  document.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { state[el.dataset.t] = el.checked; syncToggles(); });
+  document.querySelectorAll('[data-t]').forEach(el => el.onchange = () => { state[el.dataset.t] = el.checked; if (LCATS.includes(el.dataset.t)) for (const k in OVR) delete OVR[k]; syncToggles(); });
   $('#day').value = state.day; $('#hour').value = state.hour;
   $('#day').oninput = () => { state.day = +$('#day').value; updateSun(); };
   $('#hour').oninput = () => { state.hour = +$('#hour').value; updateSun(); };
@@ -2142,6 +2312,9 @@ window.__api = {
   ptObj: () => pt, showPT, OIDN, renderer, startRender, endRender, R: () => R,
   samples: () => pt ? pt.samples : 0, ptTiles: () => pt ? pt.tiles.x : 0, exposure: () => exposure,
   walkR: (r) => { WALK_R = r; },
+  switches: () => Object.fromEntries(Object.entries(SW).map(([k, v]) => [k, { ckt: v.ckt, p: v.o.meshes[0].getWorldPosition(new THREE.Vector3()).toArray().map((n) => +n.toFixed(2)) }])),
+  press: (room) => pressSwitch(room),
+  openCabs: () => { for (const o of ANIM) if (o.kind === 'cab') setAnim(o, true); },
   fov: (f) => { camera.fov = f; camera.updateProjectionMatrix(); moved(); },
   lens: (mm) => { state.lens = mm; applyLens(); },
   view: (t, r, th, ph) => { setMode('orbit'); orbit.target.set(...t); orbit.r = r; orbit.theta = th; orbit.phi = ph; applyOrbit(); moved(); },
