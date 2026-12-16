@@ -10,7 +10,7 @@
 <style>
 /* Same design tokens as the 3D model (KEIM light grey, walnut accent, RAL 7016 frame) */
 :root {
-  --bg: #e9eaea; --panel: rgba(250, 250, 248, 0.94); --ink: #23272a; --muted: #61686d; --line: rgba(56, 62, 66, 0.16);
+  --bg: #e9eaea; --panel: #fafaf8; --ink: #23272a; --muted: #61686d; --line: rgba(56, 62, 66, 0.16);
   --accent: #7a5236; --frame: #383e42; --on-frame: #f3f2ef;
   --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif; --font-num: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
   --paper: #fbfbfa; --room: #ffffff; --roomline: #b9bec2; --cab: #f3f1ec; --cabline: #383e42; --din: #c9cdd1;
@@ -20,25 +20,29 @@
   --glow: #ffd84d; --sel: #7a5236;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.94); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --bg: #1b1e20; --panel: #1e2124; --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
   --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark;
   --paper: #202326; --room: #26292c; --roomline: #4a5056; --cab: #2b2e31; --cabline: #9aa1a6; --din: #474c51;
   --mod: #34383c; --modline: #6b7379; --u: #0f1112; --u-ink: #eceae6; --psu: #4a4128; --term: #2f3a32; --fin: #2b3647; --proj: #303235; --fve: #45302e;
   --wL: #b97d66; --wN: #6d95cf; --w24: #b8963f; --wD: #5ea67b; --wTP: #9b7c5c; --sel: #c59266; } }
 :root[data-theme="dark"] {
-  --bg: #1b1e20; --panel: rgba(30, 33, 36, 0.94); --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
+  --bg: #1b1e20; --panel: #1e2124; --ink: #eceae6; --muted: #a3a9ad; --line: rgba(236, 234, 230, 0.14);
   --accent: #c59266; --frame: #e3e1dc; --on-frame: #1e2124; color-scheme: dark;
   --paper: #202326; --room: #26292c; --roomline: #4a5056; --cab: #2b2e31; --cabline: #9aa1a6; --din: #474c51;
   --mod: #34383c; --modline: #6b7379; --u: #0f1112; --u-ink: #eceae6; --psu: #4a4128; --term: #2f3a32; --fin: #2b3647; --proj: #303235; --fve: #45302e;
   --wL: #b97d66; --wN: #6d95cf; --w24: #b8963f; --wD: #5ea67b; --wTP: #9b7c5c; --sel: #c59266; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); overflow: hidden; }
-#sv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#sv, #ov { position: fixed; inset: 0; width: 100%; height: 100%; display: block; transform-origin: 0 0; will-change: transform; }
+#sv { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#ov { pointer-events: none; }
+#ov.still *, #ov.paused * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { #ov * { animation: none !important; } }
 #sv.panning { cursor: grabbing; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); }
 
 /* ---- SVG drawing */
-#sv text { font-family: var(--font-ui); fill: var(--ink); pointer-events: none; }
+#sv text, #ov text { font-family: var(--font-ui); fill: var(--ink); pointer-events: none; }
 .flt { font-size: 22px; font-weight: 800; fill: var(--muted) !important; }
 .mid { text-anchor: middle; }
 .roomb { fill: var(--room); stroke: var(--roomline); stroke-width: 1.5; }
@@ -67,8 +71,9 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); 
 .arr { font-size: 14px; text-anchor: middle; font-weight: 800; fill: var(--hL) !important; }
 .fanc { fill: var(--mod); stroke: var(--modline); stroke-width: 1.5; }
 .blades { fill: var(--muted); transform-box: fill-box; transform-origin: center; }
-.d-fan.on .blades { animation: spin .6s linear infinite; fill: var(--hD); }
-.d-vc.on .cups { animation: spin .5s linear infinite; transform-box: fill-box; transform-origin: center; }
+.d-fan.on .blades { fill: var(--hD); }
+.d-fan.on .fanc { stroke: var(--hD); stroke-width: 2.4; }
+.d-vc.on .cup { fill: var(--hD); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .thb { fill: var(--mod); stroke: var(--hD); stroke-width: 1.5; }
 .heat .thb { fill: #ffe3d6; stroke: var(--hL); }
@@ -119,7 +124,7 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); 
 .mod.u .pin { fill: #9aa1a6; stroke: none; }
 .pl { font: 6px var(--font-num) !important; text-anchor: middle; fill: var(--muted) !important; }
 .sled { fill: #3a3f43; }
-.sled.on { fill: #ffb000; filter: drop-shadow(0 0 2px #ffb000); }
+.sled.on { fill: #ffb000; }
 .rk { fill: var(--mod); }
 
 /* wires: non-scaling so they stay visible when zoomed out */
@@ -155,7 +160,12 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); 
 .soc { fill: #3fbf6a; transition: height .3s, y .3s; }
 .soct { font: 600 24px var(--font-num) !important; text-anchor: middle; }
 .patr { fill: var(--paper); stroke: var(--modline); }
-.patr.on { fill: #ff7a4d; }
+.patr.hot { fill: transparent; stroke: none; }
+.patr.hot.on { fill: #ff7a4d; }
+.rock { stroke: var(--modline); stroke-width: 2.4; stroke-linecap: round; }
+.d-swc.on .rock { stroke: #c79100; }
+.d-swc.on .sw { fill: #fff3c4; }
+.d-swc:hover .sw { stroke: var(--accent); stroke-width: 2.4; }
 .fl-base { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: .35; }
 .fl { fill: none; stroke-width: 6; vector-effect: non-scaling-stroke; opacity: 0; stroke-dasharray: 12 10; stroke-linecap: round; stroke-linejoin: round; cursor: help; }
 .fl.on { opacity: .95; animation: flow2 1s linear infinite; }
@@ -168,7 +178,7 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); 
 /* ---- panel */
 #panel, #energy, #tip { box-sizing: border-box; }
 #panel { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: max(12px, env(safe-area-inset-left, 0px)); width: 330px; max-width: calc(100vw - 24px);
-  max-height: calc(100% - 80px - env(safe-area-inset-top, 0px)); overflow: auto; background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  max-height: calc(100% - 80px - env(safe-area-inset-top, 0px)); overflow: auto; background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 5; }
 #panel header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 #panel h1 { margin: 0; font-size: 15px; font-weight: 800; }
@@ -208,7 +218,7 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
 .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
 .hint { font-size: 11px; color: var(--muted); }
 #energy { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 16px; align-items: center;
-  background: var(--panel); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px;
   font-size: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.14); z-index: 4; white-space: nowrap; max-width: calc(100vw - 24px); overflow-x: auto; }
 #energy span { color: var(--muted); }
 #energy b { font-family: var(--font-num); font-weight: 500; margin-left: 4px; }
@@ -222,6 +232,7 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
 </head>
 <body>
 <svg id="sv" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-label="Schéma elektroinstalace"></svg>
+<svg id="ov" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none" aria-hidden="true"></svg>
 <div id="loading">Načítám schéma…</div>
 
 <div id="panel">
@@ -235,6 +246,7 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
     <div class="slider"><span>Slunce</span><input id="sunpct" type="range" min="5" max="100" step="5" value="70"><output id="sunpctv"></output></div>
     <label class="chk"><input id="epsl" type="checkbox" checked> Světla na EPS (návrh, jistič E4)</label>
     <label class="chk"><input id="heat" type="checkbox" checked> Topná sezóna (termostaty v Mervisu)</label>
+    <label class="chk"><input id="anim" type="checkbox" checked> Animovat tok proudu (vypni, když se notebook hřeje)</label>
     <div class="row"><button id="alloff">Centrál vypnout</button></div>
   </div>
   <div class="sec">
@@ -260,6 +272,6 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
   <span>FVE<b id="e-pv"></b></span><span>Spotřeba<b id="e-house"></b></span><span>Baterie<b id="e-bat"></b></span><span>Síť<b id="e-grid"></b></span><span><b id="e-state"></b></span>
 </div>
 <div id="tip" hidden></div>
-<script type="module" src="app.js?v=202612161"></script>
+<script type="module" src="app.js?v=202612162"></script>
 </body>
 </html>

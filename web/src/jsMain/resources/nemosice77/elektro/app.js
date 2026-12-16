@@ -1,9 +1,10 @@
 // RD Nemošice 77 – interactive wiring simulator (RH1 + RH2 + FVE).
 // Pure SVG + DOM, no dependencies. World coordinates are in "drawing units" (≈ px at zoom 1).
-import { ROOMS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND } from './data.js?v=202612161';
+import { ROOMS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND, SWITCH_LOOP } from './data.js?v=202612162';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('sv');
+const ov = document.getElementById('ov'); // overlay: everything that animates or changes often
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const rng = (n, p = '') => Array.from({ length: n }, (_, i) => p + (i + 1));
@@ -22,6 +23,9 @@ function T(parent, x, y, s, cls, extra) {
   return t;
 }
 const r1 = (n) => Math.round(n * 10) / 10;
+const setText = (el, s) => { if (el._t !== s) { el._t = s; el.textContent = s; } };
+const setAttr = (el, k, v) => { const c = '_' + k; if (el[c] !== v) { el[c] = v; el.setAttribute(k, v); } };
+const setStyle = (el, k, v) => { const c = '_s' + k; if (el[c] !== v) { el[c] = v; el.style[k] = v; } };
 const pathD = (pts) => {
   const lines = Array.isArray(pts[0][0]) ? pts : [pts];
   return lines.map((l) => 'M' + l.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L')).join('');
@@ -33,7 +37,9 @@ const offOf = (id) => ((hsh(id) % 15) - 7) * 2.8;
 const defs = E('defs', null, svg);
 defs.innerHTML = `<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" class="hatchl"/></pattern>`;
 const LY = {};
-for (const n of ['bg', 'rooms', 'cables', 'cab', 'wires', 'mods', 'fve', 'flows', 'dev', 'sel', 'hot']) LY[n] = E('g', { class: 'ly-' + n }, svg);
+for (const n of ['bg', 'rooms', 'cables', 'cab', 'wires', 'mods', 'fve', 'flows', 'dev']) LY[n] = E('g', { class: 'ly-' + n }, svg);
+for (const n of ['sel', 'fl', 'hot', 'dyn']) LY[n] = E('g', { class: 'ly-' + n }, ov);
+const SW = new Set(Object.values(SWITCH_LOOP));
 
 const W = {};    // wire id -> { pts, kind, el, a, b }
 const PIN = {};  // pin id -> { x, y, dir, row, comp }
@@ -45,7 +51,9 @@ const FLOW = {}; // flow id -> { el, lab }
 // ---------------------------------------------------------------- devices (data only)
 const devs = [];
 const dev = (d) => { DEV[d.id] = d; devs.push(d); return d; };
-BUTTONS.forEach(([id, room, place, old], i) => dev({ id, k: 'btn', room, place, old, light: id.split('-')[0], di: ['P', i + 1], ct: 'CYKY-J 5×1,5', grp: '24' }));
+BUTTONS.forEach(([id, room, place, old], i) => SW.has(id)
+  ? dev({ id, k: 'swc', room, place, old, light: id.split('-')[0], ct: 'CYKY-J 5×1,5 (smyčka vypínače)', grp: 'rh1' })
+  : dev({ id, k: 'btn', room, place, old, light: id.split('-')[0], di: ['P', i + 1], ct: 'CYKY-J 5×1,5', grp: '24' }));
 BLINDS.forEach(([zv, mroom, broom, old, note], i) => {
   const x = i < 6 ? 'X1' : 'X2', k = (i < 6 ? i : i - 6) + 1;
   dev({ id: zv + '-T', k: 'bbl', room: broom, old, blind: zv, di: [x, 2 * k - 1, 2 * k], ct: 'CYKY-J 5×1,5', grp: '24', note });
@@ -61,9 +69,9 @@ dev({ id: 'RZ1-TP', k: 'rz', room: '1.06', man: 'RZ1', ct: 'JYTY 14×1', grp: '2
 dev({ id: 'RZ2-TP', k: 'rz', room: '2.08', man: 'RZ2', ct: 'JYTY 12×1', grp: '24' });
 dev({ id: 'PERGOLA', k: 'per', room: '1.09', ct: 'CYKY-J 5×1,5 (rezerva)', grp: '230' });
 
-const KORD = ['btn', 'bbl', 'lt', 'ltc', 'bl', 'fan', 'th', 'pir', 'h', 'led', 'vc', 'tv', 'rz', 'per'];
+const KORD = ['btn', 'swc', 'bbl', 'lt', 'ltc', 'bl', 'fan', 'th', 'pir', 'h', 'led', 'vc', 'tv', 'rz', 'per'];
 const KNAME = {
-  btn: 'tlačítko světla', bbl: 'tlačítko žaluzie', lt: 'světlo (Unipi)', ltc: 'světlo (klasický vypínač)', bl: 'žaluzie – motor',
+  btn: 'tlačítko světla', swc: 'klasický vypínač', bbl: 'tlačítko žaluzie', lt: 'světlo (Unipi)', ltc: 'světlo (klasický vypínač)', bl: 'žaluzie – motor',
   fan: 'ventilátor', th: 'čidlo teploty 1W-T-IB2', pir: 'pohybové čidlo', h: 'hlásič teploty', led: 'orientační LED', vc: 'větrné čidlo',
   tv: 'venkovní teplota', rz: 'rozdělovač podlahovky', per: 'rezerva pergola',
 };
@@ -130,12 +138,12 @@ const iw = (id, aId, bId, kind, side) => wire(id, pinRoute(aId, bId, side), kind
 
 // pin name lists that depend on the device list
 const sv24 = [
-  ...BUTTONS.map((b) => b[0]), 'PIR-1.05', 'PIR-1.02', 'PIR-2.03a', 'PIR-2.03b', 'H-1.10',
+  ...BUTTONS.map((b) => b[0]).filter((id) => !SW.has(id)), 'PIR-1.05', 'PIR-1.02', 'PIR-2.03a', 'PIR-2.03b', 'H-1.10',
   ...BLINDS.map((b) => b[0] + '-T'), 'VC', 'LED-1.05',
 ];
 const svc = [...SENSORS.map((s) => s[0]), 'T-VENKU'];
 const lightRO = Object.entries(LIGHTS).filter(([, L]) => !L.classic).sort((a, b) => a[1].ro - b[1].ro).map(([id]) => id);
-const xl = [...BLINDS.flatMap((b) => [b[0] + 'u', b[0] + 'd']), ...lightRO, 'V-1.11', 'V-1.12', 'PERGOLA'];
+const xl = [...BLINDS.flatMap((b) => [b[0] + 'u', b[0] + 'd']), ...lightRO, 'PERGOLA'];
 const tp = [...rng(10, 'RZ1.'), ...rng(7, 'RZ2.')];
 
 function drawCabinet(c) {
@@ -162,7 +170,7 @@ comp(R2, 0, 19, 4, 'G2', 'xG18 #2', '1-Wire 2.NP', 'u', { bot: rng(8) }, 'Unipi 
 comp(R2, 0, 23, 1, null, '', '', 'free');
 comp(R2, 1, 0, 2, null, 'odstup', '80 mm', 'free');
 comp(R2, 1, 2, 12, 'P', 'Unipi Patron L207 · Mervis RT', '36 DI · 28 RO · 4 DO · 2× RS485 · 1-Wire · LAN', 'u big', { top: ['V+', 'LAN', ...rng(28, 'RO'), 'DO1', '1W'], bot: rng(36, 'DI'), leds: true },
-  'Mozek domu. Logika (světla, žaluzie, termostaty) běží v Mervisu přímo v Patronu, dům funguje i bez Home Assistanta. HA se připojí přes Modbus TCP. RO 1–19 světla, RO 20–24 původně ventilátory (teď rezerva, ventilátory jsou natvrdo), RO 25–26 pergola.');
+  'Mozek domu. Logika (světla, žaluzie, termostaty) běží v Mervisu přímo v Patronu, dům funguje i bez Home Assistanta. HA se připojí přes Modbus TCP. RO 1–19 světla (RO 6, 7, 17 rezerva: koupelny a WC jsou na klasické vypínače), DI 11, 12, 27 rezerva, RO 20–24 původně ventilátory (teď rezerva, ventilátory jsou natvrdo), RO 25–26 pergola.');
 comp(R2, 1, 14, 4, 'X1', 'xS11 #1', 'žaluzie ZV1–6', 'u', { top: rng(13, 'RO'), bot: rng(12, 'DI'), leds: true }, 'Unipi Extension xS11 (adr. 1): DI 1–12 tlačítka ZV1–ZV6 (↑ ↓), RO 1–12 žaluzie (chod + směr).');
 comp(R2, 1, 18, 4, 'X2', 'xS11 #2', 'žaluzie ZV7–11', 'u', { top: rng(13, 'RO'), bot: rng(12, 'DI'), leds: true }, 'Unipi Extension xS11 (adr. 2): DI 1–10 tlačítka ZV7–ZV11, DI 11 větrné čidlo, RO 1–10 žaluzie.');
 comp(R2, 1, 22, 2, null, 'odstup', '', 'free');
@@ -183,7 +191,7 @@ comp(R2, 3, 22, 2, 'K2', 'K2', 'rezerva', 'brk', {}, 'Rezervní stykač.');
 comp(R2, 4, 0, 4, 'FIN', 'Finder 39 ×11', 'směr žaluzií', 'fin', { top: rng(11).flatMap((i) => ['C' + i, 'A' + i]), bot: rng(11).flatMap((i) => ['NC' + i, 'NO' + i]), lab: false, leds: true },
   'Přepínací relé Finder 39.31 (cívka 24 V): hardwarová blokace směru. RO „chod“ pouští fázi na COM, RO „směr“ přepne Finder: NC = nahoru, NO = dolů. Motor nikdy nedostane ↑ a ↓ zároveň.');
 comp(R2, 4, 4, 2, 'RC', 'RC', 'motory', 'brk', {}, 'RC členy proti rušení od motorů žaluzií.');
-comp(R2, 4, 6, 12, 'XL', 'předávací svorky L výstupů', 'žaluzie · světla · ventilátory · pergola', 'term', { top: xl, bot: xl, lab: false }, 'Výstupy 230 V do místností: nahoře kabel do místnosti, dole vodič z relé. Ventilátory V-1.11 a V-1.12 jsou propojkou na svorce světla (natvrdo s časovačem).');
+comp(R2, 4, 6, 12, 'XL', 'předávací svorky L výstupů', 'žaluzie · světla · ventilátory · pergola', 'term', { top: xl, bot: xl, lab: false }, 'Výstupy 230 V do místností: nahoře kabel do místnosti, dole vodič z relé. Koupelny a WC jsou na klasických vypínačích přímo z RH1.');
 comp(R2, 4, 18, 4, 'NPE', 'N / PE', 'přídavné', 'term np', { top: ['N'], bot: ['PE'] }, 'Přídavné svorkovnice N a PE, N přichází z RH1.');
 comp(R2, 4, 22, 2, null, '', '', 'free');
 comp(R2, 5, 0, 24, null, 'VOLNÁ ŘADA', '5. a 6. xS11 (okenní kontakty) · DALI-2 brána · měřiče energie · rezerva', 'free');
@@ -210,7 +218,8 @@ comp(R1, 3, 23, 4, 'BYP', 'bypass 1-0-2', 'servis EPS', 'brk fve', {}, 'Ruční 
 comp(R1, 3, 27, 2, 'KP', 'stykač', 'patrona', 'brk fve', { bot: ['T'], leds: true }, 'Stykač topné patrony v bojleru. Sepne při přebytcích, když je baterie plná.');
 comp(R1, 3, 29, 4, null, 'VOLNO', 'FVE rez.', 'free');
 comp(R1, 4, 0, 4, 'FRH2', 'FA RH2', 'napájení', 'brk', { top: ['in'], bot: ['out'] }, 'Napájení RH2 (zdroje Z1–Z8, Unipi). Je za EPS, takže logika domu jede i při výpadku sítě.');
-comp(R1, 4, 4, 29, null, 'VOLNO', 'rezerva FVE (2. baterie, wallbox), stmívače 230 V, další okruhy', 'free');
+comp(R1, 4, 4, 4, 'XS1', 'svorky vyp.', 'koupelny, WC', 'term', { top: Object.keys(SWITCH_LOOP) }, 'Svorky smyček vypínačů: fáze z jističe jde kabelem k vypínači, sepnutá fáze se vrací na tuhle svorku a z ní kabelem ke světlu (hvězda zůstává, jen bez Unipi).');
+comp(R1, 4, 8, 25, null, 'VOLNO', 'rezerva FVE (2. baterie, wallbox), stmívače 230 V, další okruhy', 'free');
 comp(R1, 5, 0, 4, 'NPE1', 'N / PE', 'přídavné', 'term np', { top: ['N'], bot: ['PE'] }, 'Přídavné svorkovnice N a PE.');
 comp(R1, 5, 4, 29, null, 'VOLNO', 'rezerva', 'free');
 
@@ -259,8 +268,6 @@ for (const id of lightRO) {
   } else iw('w:RO→XL:' + id, 'P.tRO' + L.ro, 'XL.b' + id, 'L', Rr2);
 }
 iw('w:RO→XL:PERGOLA', 'P.tRO25', 'XL.bPERGOLA', 'L', Rr2);
-iw('w:XLbr:V-1.11', 'XL.bS4.c', 'XL.bV-1.11', 'L', Rr2);
-iw('w:XLbr:V-1.12', 'XL.bS4.d', 'XL.bV-1.12', 'L', Rr2);
 // blinds
 iw('w:ZAL→X1', 'ZAL.bout', 'X1.tRO1', 'L', GAPX);
 iw('w:ZAL→X2', 'ZAL.bout', 'X2.tRO1', 'L', GAPX);
@@ -348,6 +355,11 @@ function drawDevice(d) {
       E('rect', { x: cx - 13, y: cy - 13, width: 26, height: 26, rx: 5, class: 'sw' }, g);
       E('rect', { x: cx - 7, y: cy - 7, width: 14, height: 14, rx: 3, class: 'swi' }, g);
       break;
+    case 'swc':
+      E('rect', { x: cx - 13, y: cy - 13, width: 26, height: 26, rx: 5, class: 'sw' }, g);
+      d.rocker = E('path', { d: `M${cx - 6} ${cy + 6}L${cx + 6} ${cy - 6}`, class: 'rock' }, g);
+      E('circle', { cx: cx - 6, cy: cy + 6, r: 2.2, class: 'csd' }, g);
+      break;
     case 'bbl':
       E('rect', { x: cx - 13, y: cy - 16, width: 26, height: 32, rx: 5, class: 'sw' }, g);
       E('rect', { x: cx - 13, y: cy - 16, width: 26, height: 16, class: 'half', 'data-half': 'u' }, g);
@@ -430,7 +442,8 @@ function targetOf(d) {
     case 'per': return { pin: 'XL.tPERGOLA', side: Rr2, cab: 'RH2' };
     case 'bl': return { pin: 'XL.t' + d.blind + 'u', pin2: 'XL.t' + d.blind + 'd', side: Rr2, cab: 'RH2' };
     case 'fan': return LIGHTS[d.light].classic ? { pin: LIGHTS[d.light].fa + '.bout', side: L1x, cab: 'RH1' } : { pin: 'XL.t' + d.id, side: Rr2, cab: 'RH2' };
-    case 'ltc': return { pin: d.L.fa + '.bout', side: L1x, cab: 'RH1' };
+    case 'ltc': return SWITCH_LOOP[d.id] ? { pin: 'XS1.t' + d.id, side: L1x, cab: 'RH1' } : { pin: d.L.fa + '.bout', side: L1x, cab: 'RH1' };
+    case 'swc': return { pin: LIGHTS[d.light].fa + '.bout', pin2: 'XS1.t' + d.light, side: L1x, cab: 'RH1' };
   }
   return null;
 }
@@ -452,7 +465,11 @@ cables.forEach((c, i) => {
   const dx = t.side === L2 || t.side === L1x ? t.side - 8 + (i % 9) * 2 : t.side + 8 - (i % 9) * 2;
   const dy = (p.dir < 0 ? dAbove(p.row) : dBelow(p.row)) + offOf('c' + d.id);
   const main = [[d.cx + 14, d.cy], [d.vx, d.cy], [d.vx, c.cy], [lx, c.cy], [lx, ly], [dx, ly], [dx, dy], [p.x, dy], [p.x, p.y]];
-  const pts = t.pin2 ? [main, [[p.x, dy], [PIN[t.pin2].x, dy], [PIN[t.pin2].x, PIN[t.pin2].y]]] : main;
+  let pts = main;
+  if (t.pin2) {
+    const p2 = PIN[t.pin2], dy2 = (p2.dir < 0 ? dAbove(p2.row) : dBelow(p2.row)) + offOf('c2' + d.id);
+    pts = Math.abs(dy2 - dy) < 30 ? [main, [[p.x, dy], [p2.x, dy], [p2.x, p2.y]]] : [main, [[dx, dy], [dx, dy2], [p2.x, dy2], [p2.x, p2.y]]];
+  }
   const w = wire('c:' + d.id, pts, ckind(d), t.pin, 'dev:' + d.id, LY.cables, 'cab-w');
   w.field = true;
   d.cable = 'c:' + d.id;
@@ -488,24 +505,25 @@ const fv = (id, title, sub, desc) => { COMP[id] = { title, sub, desc }; };
   T(inv, FX + 230, 940, 'SolaX X3-Hybrid-10.0-D', 'mt');
   T(inv, FX + 230, 958, 'střídač · od 110 cm nad podlahou', 'ms');
   E('rect', { x: FX + 130, y: 980, width: 200, height: 110, rx: 4, class: 'lcd' }, inv);
-  FLOW.invMode = T(inv, FX + 230, 1012, '', 'lcdt');
-  FLOW.invPV = T(inv, FX + 230, 1036, '', 'lcds');
-  FLOW.invBat = T(inv, FX + 230, 1056, '', 'lcds');
-  FLOW.invGrid = T(inv, FX + 230, 1076, '', 'lcds');
+  FLOW.invMode = T(LY.dyn, FX + 230, 1012, '', 'lcdt');
+  FLOW.invPV = T(LY.dyn, FX + 230, 1036, '', 'lcds');
+  FLOW.invBat = T(LY.dyn, FX + 230, 1056, '', 'lcds');
+  FLOW.invGrid = T(LY.dyn, FX + 230, 1076, '', 'lcds');
   T(inv, FX + 230, 1120, 'GRID → RH1 · EPS → RH1', 'ms');
   T(inv, FX + 230, 1138, 'Modbus → Unipi / HA', 'ms');
   fv('INV', 'Střídač SolaX X3-Hybrid-10.0-D', 'stará nabídka', 'Hybridní třífázový střídač: GRID výstup do RH1 (FA FVE), EPS výstup do záložní sekce RH1. Měřič v RH1 přes RS485, LAN do racku (Modbus TCP pro Unipi/HA, podmínka dotace).');
   const bat = E('g', { class: 'fve', 'data-id': 'comp:BAT' }, LY.fve);
   E('rect', { x: FX + 100, y: 1420, width: 260, height: 340, rx: 8, class: 'box' }, bat);
   E('rect', { x: FX + 130, y: 1470, width: 200, height: 250, rx: 4, class: 'socbg' }, bat);
-  FLOW.soc = E('rect', { x: FX + 130, y: 1720, width: 200, height: 0, rx: 4, class: 'soc' }, bat);
-  FLOW.socT = T(bat, FX + 230, 1605, '', 'soct');
+  FLOW.soc = E('rect', { x: FX + 130, y: 1720, width: 200, height: 0, rx: 4, class: 'soc' }, LY.dyn);
+  FLOW.socT = T(LY.dyn, FX + 230, 1605, '', 'soct');
   T(bat, FX + 230, 1450, 'Baterie 2× T-BAT 5,8 kWh', 'mt');
   T(bat, FX + 230, 1745, 'na podlaze v JV rohu', 'ms');
   fv('BAT', 'Baterie', '2× SolaX T-BAT 5,8 kWh (stará nabídka)', 'Kapacita v simulaci 11,6 kWh, vybíjení do 10 % (při výpadku do 5 %), max. 5 kW.');
   const boj = E('g', { class: 'fve', 'data-id': 'comp:BOJ' }, LY.fve);
   E('rect', { x: FX + 450, y: 860, width: 160, height: 340, rx: 70, class: 'box' }, boj);
-  FLOW.boj = E('rect', { x: FX + 470, y: 1100, width: 120, height: 60, rx: 8, class: 'patr' }, boj);
+  E('rect', { x: FX + 470, y: 1100, width: 120, height: 60, rx: 8, class: 'patr' }, boj);
+  FLOW.boj = E('rect', { x: FX + 470, y: 1100, width: 120, height: 60, rx: 8, class: 'patr hot' }, LY.dyn);
   T(boj, FX + 530, 960, 'Bojler', 'mt');
   T(boj, FX + 530, 978, 'AE HR 160', 'ms');
   T(boj, FX + 530, 1136, 'patrona 2 kW', 'ms');
@@ -514,25 +532,25 @@ const fv = (id, title, sub, desc) => { COMP[id] = { title, sub, desc }; };
   E('rect', { x: 3660, y: 380, width: 300, height: 120, rx: 8, class: 'box' }, re);
   T(re, 3810, 420, 'Síť · elektroměr RE1', 'mt');
   T(re, 3810, 440, 'na hranici pozemku', 'ms');
-  FLOW.gridT = T(re, 3810, 470, '', 'lcds dark');
+  FLOW.gridT = T(LY.dyn, 3810, 470, '', 'lcds dark');
   fv('RE1', 'Přípojka a elektroměr RE1', 'hranice pozemku', 'Odtud vede přívod do hlavního jističe QM v RH1. Přetoky z FVE jdou zpátky do sítě.');
   const ho = E('g', { class: 'fve', 'data-id': 'comp:HOUSE' }, LY.fve);
   E('rect', { x: 3190, y: 1960, width: 420, height: 100, rx: 8, class: 'box' }, ho);
   T(ho, 3400, 1996, 'Ostatní spotřeba domu', 'mt');
   T(ho, 3400, 2014, 'zásuvky, kuchyň, klima… (při výpadku vypnuté)', 'ms');
-  FLOW.houseT = T(ho, 3400, 2040, '', 'lcds dark');
+  FLOW.houseT = T(LY.dyn, 3400, 2040, '', 'lcds dark');
   fv('HOUSE', 'Ostatní spotřeba', 'okruhy podle projektu', 'V simulaci 350 W základ + žaluzie + patrona. Při výpadku sítě nejede (není na EPS).');
   const ep = E('g', { class: 'fve', 'data-id': 'comp:EPSL' }, LY.fve);
   E('rect', { x: 3700, y: 1960, width: 460, height: 100, rx: 8, class: 'box epsb' }, ep);
   T(ep, 3930, 1996, 'Záložní okruhy (EPS)', 'mt');
   T(ep, 3930, 2014, 'RH2 + Unipi · rack · kotel · lednice (+ světla?)', 'ms');
-  FLOW.epsT = T(ep, 3930, 2040, '', 'lcds dark');
+  FLOW.epsT = T(LY.dyn, 3930, 2040, '', 'lcds dark');
   fv('EPSL', 'Záložní okruhy EPS', 'návrh', 'Jedou i při výpadku sítě ze střídače a baterie. Výběr okruhů rozhodne nová nabídka FVE.');
 }
 function flow(id, pts, kind, labAt) {
-  const base = E('path', { d: pathD(pts), class: 'fl-base k' + kind }, LY.flows);
-  const el = E('path', { d: pathD(pts), class: 'fl k' + kind, 'data-id': 'flow:' + id }, LY.flows);
-  const lab = labAt ? T(LY.flows, labAt[0], labAt[1], '', 'fll') : null;
+  const base = E('path', { d: pathD(pts), class: 'fl-base k' + kind, 'data-id': 'flow:' + id }, LY.flows);
+  const el = E('path', { d: pathD(pts), class: 'fl k' + kind }, LY.fl);
+  const lab = labAt ? T(LY.dyn, labAt[0], labAt[1], '', 'fll') : null;
   FLOW[id] = { el, base, lab };
 }
 {
@@ -551,7 +569,7 @@ function flow(id, pts, kind, labAt) {
   flow('lan', [[FX + 320, 900], [FX + 320, 840], [FX + 400, 840], [FX + 400, 356], [1670, 356], [1670, TOP]], 'D', [2300, 350]);
   T(LY.flows, FX - 150, 1952, 'chránička 40/45 v podlaze → RH1 zespodu', 'cabs');
   T(LY.flows, FX + 262, 640, 'DC chránička v podhledu', 'cabs');
-  FLOW.lan.lab.textContent = 'LAN střídač → rack (podhled podél jižní stěny)';
+  FLOW.lan.lab._t = FLOW.lan.lab.textContent = 'LAN střídač → rack (podhled podél jižní stěny)';
 }
 
 // ---------------------------------------------------------------- simulation state
@@ -580,7 +598,7 @@ function lightP(id) {
   const L = LIGHTS[id];
   // during a grid outage the light breakers are fed from the EPS section (E4), not from QM
   const feed = S.mainBus ? 'w:bus' : 'w:EFI';
-  if (L.classic) return [feed, 'c:' + id, 'w:N1'];
+  if (L.classic) return SWITCH_LOOP[id] ? [feed, 'c:' + SWITCH_LOOP[id], 'c:' + id, 'w:N1'] : [feed, 'c:' + id, 'w:N1'];
   const s = [feed, 'w:SV→' + id];
   if (L.via === 'K1') s.push('w:RO4→K1', 'w:SVK1', 'w:K1→XL');
   else if (L.via) s.push('w:RO→' + L.via, 'w:' + L.via + '→XL', 'w:RH2feed', 'w:FA2', 'w:EPS1', 'w:EFI');
@@ -602,7 +620,8 @@ function paths(d) {
     case 'btn': c.push('w:Z2→SV24', d.cable, 'w:DI:' + d.id); p.push(...lightP(d.light)); break;
     case 'bbl': c.push('w:Z2→SV24', d.cable, 'w:DIu:' + d.id, 'w:DId:' + d.id); p.push(...blindP(d.blind, 'all')); break;
     case 'lt': case 'ltc': p.push(...lightP(d.id)); break;
-    case 'fan': p.push(...lightP(d.light), d.cable); if (!LIGHTS[d.light].classic) p.push('w:XLbr:' + d.id); break;
+    case 'swc': p.push(...lightP(d.light)); break;
+    case 'fan': p.push(...lightP(d.light), d.cable); break;
     case 'bl': p.push(...blindP(d.blind, 'all')); break;
     case 'th': c.push(d.cable, 'w:SVC:' + d.id); for (const [m, k, , s] of LOOPS) if (s === d.id) p.push(...loopP(m, k)); break;
     case 'pir': case 'h': case 'vc': c.push('w:Z2→SV24', d.cable, 'w:DI:' + d.id); break;
@@ -657,6 +676,10 @@ function pressBlind(d, half) {
 function clickDevice(d, ev) {
   switch (d.k) {
     case 'btn': pressButton(d); break;
+    case 'swc':
+      S.relay[d.light] = !S.relay[d.light];
+      log(`${tag(d.id)} (${esc(roomName(d.room))}): klasický vypínač ${S.relay[d.light] ? 'sepne' : 'rozepne'} → fáze z ${tag('FA-' + LIGHTS[d.light].fa)} kabelem k vypínači a zpět na svorku XS1 v RH1 → kabel ${tag(d.light)} → ${esc(LIGHTS[d.light].desc)}. Bez Unipi.`);
+      break;
     case 'bbl': pressBlind(d, ev.target.dataset.half || (ev.offsetY < 0 ? 'u' : 'u')); break;
     case 'lt':
       if (!S.unipi) { log(`${tag(d.id)}: Unipi bez napájení.`); break; }
@@ -798,7 +821,7 @@ function computeHot() {
       if (LIGHTS[id].via === 'K1') leds.add('K1.tA1');
     }
   }
-  for (const [id, , light] of FANS) if (fanOn(id)) { add([DEV[id].cable]); if (!LIGHTS[light].classic) add(['w:XLbr:' + id]); }
+  for (const [id] of FANS) if (fanOn(id)) add([DEV[id].cable]);
   BLINDS.forEach(([zv], i) => {
     const b = S.blind[zv];
     if (b.dir === 0 || !S.unipi) return;
@@ -812,7 +835,7 @@ function computeHot() {
   if (S.ledUntil > now() && S.unipi) { add(['w:Z4', 'w:DO1', 'c:LED-1.05']); leds.add('P.tDO1'); }
   if (S.patrona) leds.add('KP.bT');
   for (const p of S.pulses) for (const id of p.ids) { const w = W[id]; if (w && w.b && /\.bDI/.test(w.b)) leds.add(w.b); }
-  if (S.wind && S.unipi && (now() / 400) % 2 < 1) leds.add('X2.bDI11');
+  if (S.wind && S.unipi) leds.add('X2.bDI11');
   return { hot, leds };
 }
 const hotLayer = LY.hot;
@@ -846,9 +869,9 @@ function setFlow(id, w, dir = 1, label = true) {
   const on = Math.abs(w) > 15;
   f.el.classList.toggle('on', on);
   f.el.classList.toggle('rev', dir < 0);
-  f.el.style.animationDuration = on ? clamp(2.2 - Math.abs(w) / 2500, 0.35, 2.2) + 's' : '';
-  f.el.style.strokeWidth = on ? clamp(2 + Math.abs(w) / 900, 2, 8) : '';
-  if (f.lab && label) f.lab.textContent = on ? kW(w) : '';
+  setStyle(f.el, 'animationDuration', on ? clamp(2.2 - Math.round(Math.abs(w) / 500) / 5, 0.4, 2.2) + 's' : '');
+  setStyle(f.el, 'strokeWidth', on ? String(clamp(2 + Math.round(Math.abs(w) / 900), 2, 8)) : '');
+  if (f.lab && label) setText(f.lab, on ? kW(w) : '');
 }
 function updateVisuals() {
   const t = now();
@@ -859,11 +882,12 @@ function updateVisuals() {
       case 'fan': d.el.classList.toggle('on', fanOn(d.id)); break;
       case 'bl': {
         const b = S.blind[d.blind];
-        d.shade.setAttribute('height', (28 * b.pos) / 100);
-        d.arrow.textContent = b.dir < 0 ? '▲' : b.dir > 0 ? '▼' : '';
+        setAttr(d.shade, 'height', String(Math.round((28 * b.pos) / 100)));
+        setText(d.arrow, b.dir < 0 ? '▲' : b.dir > 0 ? '▼' : '');
         d.el.classList.toggle('on', b.dir !== 0 && S.mainBus && S.unipi);
         break;
       }
+      case 'swc': d.el.classList.toggle('on', !!S.relay[d.light]); break;
       case 'bbl': case 'btn': case 'pir': case 'h': case 'vc': {
         const p = S.pulses.some((x) => x.ids.includes(d.cable));
         d.el.classList.toggle('pressed', p);
@@ -871,8 +895,8 @@ function updateVisuals() {
         if (d.k === 'h') d.el.classList.toggle('alarm', S.alarmUntil > t);
         break;
       }
-      case 'th': d.ttext.textContent = S.temp[d.id].toFixed(1) + '°'; d.el.classList.toggle('heat', LOOPS.some(([m, k, , s]) => s === d.id && S.loop[loopKey(m, k)]?.open && S.heating && S.eps)); break;
-      case 'tv': d.ttext.textContent = S.tOut.toFixed(0) + ' °C'; break;
+      case 'th': setText(d.ttext, S.temp[d.id].toFixed(1) + '°'); d.el.classList.toggle('heat', LOOPS.some(([m, k, , s]) => s === d.id && S.loop[loopKey(m, k)]?.open && S.heating && S.eps)); break;
+      case 'tv': setText(d.ttext, S.tOut.toFixed(0) + ' °C'); break;
       case 'rz':
         LOOPS.filter(([m]) => m === d.man).forEach(([m, k], i) => {
           const st = S.loop[loopKey(m, k)];
@@ -897,24 +921,24 @@ function updateVisuals() {
   setFlow('rs485', S.grid ? 300 : 0, 1, false);
   setFlow('lan', S.eps ? 300 : 0, 1, false);
   FLOW.boj.classList.toggle('on', S.patrona);
-  FLOW.soc.setAttribute('height', (250 * S.soc) / 100);
-  FLOW.soc.setAttribute('y', 1470 + 250 - (250 * S.soc) / 100);
-  FLOW.socT.textContent = Math.round(S.soc) + ' %';
+  const sh = Math.round((250 * S.soc) / 100);
+  setAttr(FLOW.soc, 'height', String(sh));
+  setAttr(FLOW.soc, 'y', String(1470 + 250 - sh));
+  setText(FLOW.socT, Math.round(S.soc) + ' %');
   const mode = !S.grid ? (S.eps ? 'EPS – záloha' : 'VYPNUTO') : S.bat > 50 ? 'nabíjí baterii' : S.bat < -50 ? 'vybíjí baterii' : S.gridW < -50 ? 'přetoky do sítě' : 'pohotovost';
-  FLOW.invMode.textContent = mode;
-  FLOW.invPV.textContent = 'FVE ' + kW(S.pvUsed);
-  FLOW.invBat.textContent = 'baterie ' + (S.bat > 15 ? '+' : S.bat < -15 ? '−' : '') + kW(S.bat) + ' · ' + Math.round(S.soc) + ' %';
-  FLOW.invGrid.textContent = !S.grid ? 'síť: výpadek' : 'síť ' + (S.gridW > 15 ? 'odběr ' : S.gridW < -15 ? 'dodávka ' : '') + kW(S.gridW);
-  FLOW.gridT.textContent = !S.grid ? 'VÝPADEK' : S.gridW > 15 ? 'odběr ' + kW(S.gridW) : S.gridW < -15 ? 'přetok ' + kW(S.gridW) : '0,0 kW';
-  FLOW.houseT.textContent = S.mainBus ? kW(S.house) : 'bez napětí';
-  FLOW.epsT.textContent = S.eps ? kW(S.epsW) : 'bez napětí';
-  COMP.INV.el = COMP.INV.el || null;
+  setText(FLOW.invMode, mode);
+  setText(FLOW.invPV, 'FVE ' + kW(S.pvUsed));
+  setText(FLOW.invBat, 'baterie ' + (S.bat > 15 ? '+' : S.bat < -15 ? '−' : '') + kW(S.bat) + ' · ' + Math.round(S.soc) + ' %');
+  setText(FLOW.invGrid, !S.grid ? 'síť: výpadek' : 'síť ' + (S.gridW > 15 ? 'odběr ' : S.gridW < -15 ? 'dodávka ' : '') + kW(S.gridW));
+  setText(FLOW.gridT, !S.grid ? 'VÝPADEK' : S.gridW > 15 ? 'odběr ' + kW(S.gridW) : S.gridW < -15 ? 'přetok ' + kW(S.gridW) : '0,0 kW');
+  setText(FLOW.houseT, S.mainBus ? kW(S.house) : 'bez napětí');
+  setText(FLOW.epsT, S.eps ? kW(S.epsW) : 'bez napětí');
   // energy strip
-  $('#e-pv').textContent = kW(S.pvUsed);
-  $('#e-house').textContent = kW(S.house + S.epsW);
-  $('#e-bat').textContent = (S.bat > 15 ? '+' : S.bat < -15 ? '−' : '') + kW(S.bat) + ' · ' + Math.round(S.soc) + ' %';
-  $('#e-grid').textContent = !S.grid ? 'výpadek' : (S.gridW > 15 ? 'odběr ' : S.gridW < -15 ? 'přetok ' : '') + kW(S.gridW);
-  $('#e-state').textContent = !S.unipi ? 'Unipi vypnuté' : !S.mainBus ? 'běží na EPS' : 'vše v provozu';
+  setText($('#e-pv'), kW(S.pvUsed));
+  setText($('#e-house'), kW(S.house + S.epsW));
+  setText($('#e-bat'), (S.bat > 15 ? '+' : S.bat < -15 ? '−' : '') + kW(S.bat) + ' · ' + Math.round(S.soc) + ' %');
+  setText($('#e-grid'), !S.grid ? 'výpadek' : (S.gridW > 15 ? 'odběr ' : S.gridW < -15 ? 'přetok ' : '') + kW(S.gridW));
+  setText($('#e-state'), !S.unipi ? 'Unipi vypnuté' : !S.mainBus ? 'běží na EPS' : 'vše v provozu');
   $('#energy').classList.toggle('alert', !S.unipi || !S.mainBus);
 }
 function update(force) {
@@ -955,6 +979,11 @@ function devInfo(d) {
       h += row('Jistič', `FA-${L.fa} v RH1 (orientačně)`);
       h += row('Stav', lightOn(d.id) ? 'svítí' : S.relay[d.id] ? 'relé sepnuté, ale bez napětí' : 'nesvítí');
       break;
+    case 'swc':
+      h += row('Umístění', esc(d.place));
+      h += row('Zapojení', `smyčka: fáze z FA-${L.fa} → vypínač → zpět na svorku XS1 v RH1 → kabel ${esc(d.light)}`);
+      h += row('Stav', lightOn(d.light) ? 'světlo svítí' : 'vypnuto');
+      break;
     case 'ltc':
       h += row('Svítidla', esc(L.desc));
       h += row('Jistič', `FA-${L.fa} v RH1 (orientačně)`);
@@ -990,7 +1019,7 @@ function devInfo(d) {
       if (d.di) h += row('Vstup', `${d.di[0] === 'P' ? 'Patron' : 'xS11 #2'} DI ${d.di[1]}`);
   }
   h += '</dl>';
-  if (d.k === 'lt' || d.k === 'ltc' || d.k === 'fan') h += warn('Přiřazení světelných jističů FA-SV1…9 je orientační, ověřit v D.2.5.8.');
+  if (d.k === 'lt' || d.k === 'ltc' || d.k === 'fan' || d.k === 'swc') h += warn('Přiřazení světelných jističů FA-SV1…9 je orientační, ověřit v D.2.5.8.');
   if (d.k === 'th' || d.k === 'rz') h += warn('Přiřazení smyček rozdělovače k místnostem je orientační (podle výkresů ÚT se ještě upřesní).');
   return h;
 }
@@ -1045,8 +1074,27 @@ info.addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- view: pan / zoom
 let vb = { x: 0, y: 0, w: 6000, h: 2200 };
-const setVB = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+const setVB = () => { const v = `${vb.x} ${vb.y} ${vb.w} ${vb.h}`; svg.setAttribute('viewBox', v); ov.setAttribute('viewBox', v); };
+// While panning/zooming only a CSS transform is applied (cheap, composited); the viewBox is
+// re-rendered once when the gesture ends.
+let pend = null, commitT = 0;
+const applyPend = () => { const t = pend ? `matrix(${pend.a},0,0,${pend.a},${pend.tx},${pend.ty})` : ''; svg.style.transform = t; ov.style.transform = t; };
+function commit() {
+  clearTimeout(commitT);
+  if (!pend) return;
+  const W0 = svg.clientWidth, H0 = svg.clientHeight, { a, tx, ty } = pend;
+  vb = { x: vb.x - (tx / a / W0) * vb.w, y: vb.y - (ty / a / H0) * vb.h, w: vb.w / a, h: vb.h / a };
+  pend = null; applyPend(); setVB();
+}
+function zoomScreen(cx, cy, f) {
+  pend ||= { a: 1, tx: 0, ty: 0 };
+  const na = clamp(pend.a * f, vb.w / 14000, vb.w / 200);
+  f = na / pend.a;
+  pend = { a: na, tx: f * (pend.tx - cx) + cx, ty: f * (pend.ty - cy) + cy };
+  applyPend();
+}
 function fit(r, raw) {
+  pend = null; applyPend(); clearTimeout(commitT);
   const W0 = svg.clientWidth, H0 = Math.max(1, svg.clientHeight);
   // keep the content right of the floating panel on wide screens (and above the energy strip)
   const pr = $('#panel').getBoundingClientRect();
@@ -1064,36 +1112,30 @@ const VIEWS = {
   rh1: { x: 3090, y: 600, w: 1720, h: 1300 },
   fve: { x: 3150, y: 60, w: 2700, h: 2040 },
 };
-function toWorld(cx, cy) {
-  const r = svg.getBoundingClientRect();
-  return { x: vb.x + ((cx - r.left) / r.width) * vb.w, y: vb.y + ((cy - r.top) / r.height) * vb.h };
-}
-function zoomAt(cx, cy, k) {
-  const p = toWorld(cx, cy);
-  const nw = clamp(vb.w * k, 200, 14000), kk = nw / vb.w;
-  vb.x = p.x - (p.x - vb.x) * kk; vb.y = p.y - (p.y - vb.y) * kk; vb.w *= kk; vb.h *= kk;
-  setVB();
-}
 svg.addEventListener('wheel', (e) => {
   e.preventDefault();
-  if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 0.6 || e.deltaMode) zoomAt(e.clientX, e.clientY, Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)));
-  else { const r = svg.getBoundingClientRect(); vb.x += (e.deltaX / r.width) * vb.w; setVB(); }
+  if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 0.6 || e.deltaMode) zoomScreen(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018)));
+  else { pend ||= { a: 1, tx: 0, ty: 0 }; pend.tx -= e.deltaX; applyPend(); }
+  clearTimeout(commitT);
+  commitT = setTimeout(commit, 160);
 }, { passive: false });
 const ptrs = new Map();
 let drag = null, moved = false;
 svg.addEventListener('pointerdown', (e) => {
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y }; moved = false; }
-  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y) }; }
+  commit();
+  if (ptrs.size === 1) { drag = { x: e.clientX, y: e.clientY }; moved = false; }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; drag = { pinch: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
 });
 svg.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId)) { hover(e); return; }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2 && drag?.pinch) {
     const [a, b] = [...ptrs.values()];
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, drag.pinch / d);
-    drag.pinch = d; moved = true;
+    const s = clamp(Math.hypot(a.x - b.x, a.y - b.y) / drag.pinch, vb.w / 14000, vb.w / 200);
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    pend = { a: s, tx: mx - s * drag.mx, ty: my - s * drag.my };
+    applyPend(); moved = true;
     return;
   }
   if (!drag || drag.pinch) return;
@@ -1101,15 +1143,14 @@ svg.addEventListener('pointermove', (e) => {
   if (!moved && Math.hypot(dx, dy) < 5) return;
   if (!moved) svg.setPointerCapture(e.pointerId);
   moved = true;
-  const r = svg.getBoundingClientRect();
-  vb.x = drag.vx - (dx / r.width) * vb.w; vb.y = drag.vy - (dy / r.height) * vb.h;
-  setVB();
+  pend = { a: 1, tx: dx, ty: dy };
+  applyPend();
   svg.classList.add('panning');
 });
 const endPtr = (e) => {
   ptrs.delete(e.pointerId);
-  if (ptrs.size === 0) { drag = null; svg.classList.remove('panning'); }
-  else if (ptrs.size === 1) { const [p] = [...ptrs.values()]; drag = { x: p.x, y: p.y, vx: vb.x, vy: vb.y }; }
+  if (ptrs.size === 0) { drag = null; svg.classList.remove('panning'); commit(); }
+  else if (ptrs.size === 1) { commit(); const [p] = [...ptrs.values()]; drag = { x: p.x, y: p.y }; }
 };
 svg.addEventListener('pointerup', endPtr);
 svg.addEventListener('pointercancel', endPtr);
@@ -1191,7 +1232,9 @@ q.addEventListener('change', () => {
   if (c) { select('comp:' + c, true); const bb = COMP[c].el?.getBBox?.(); if (bb) fit({ x: bb.x - 200, y: bb.y - 200, w: bb.width + 400, h: bb.height + 400 }); }
 });
 $('#collapse').addEventListener('click', () => $('#panel').classList.toggle('collapsed'));
-addEventListener('resize', () => fit({ x: vb.x, y: vb.y, w: vb.w, h: vb.h }, true));
+addEventListener('resize', () => { commit(); fit({ x: vb.x, y: vb.y, w: vb.w, h: vb.h }, true); });
+$('#anim').addEventListener('change', (e) => ov.classList.toggle('still', !e.target.checked));
+document.addEventListener('visibilitychange', () => ov.classList.toggle('paused', document.hidden));
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v]) fit(VIEWS[v]); });
 
 // ---------------------------------------------------------------- start
@@ -1205,7 +1248,7 @@ function frame() {
   const dt = Math.min(0.25, (t - last) / 1000);
   last = t;
   acc += dt;
-  if (acc >= 0.1) { step(acc); acc = 0; update(false); }
+  if (acc >= 0.2) { step(acc); acc = 0; update(false); }
   requestAnimationFrame(frame);
 }
 update(true);
