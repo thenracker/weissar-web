@@ -50,7 +50,10 @@ body { background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font-ui); 
 .roomglow.on { opacity: .13; }
 .roomt { font-size: 13px; font-weight: 800; }
 .dev { cursor: pointer; }
-.dev:hover .sw, .dev:hover .lamp, .dev:hover .win, .dev:hover .thb, .dev:hover .fanc { stroke: var(--accent); stroke-width: 2.4; }
+.dev.passive { cursor: inherit; }
+.roomv { fill: none; stroke: var(--roomline); stroke-width: 1.2; stroke-dasharray: 5 5; }
+.roomvt { font-size: 11px; fill: var(--muted, #8a8a8a); font-style: italic; }
+.dev:not(.passive):hover .sw, .dev:not(.passive):hover .win, .dev:not(.passive):hover .thb { stroke: var(--accent); stroke-width: 2.4; }
 .dl { font-size: 9.5px; text-anchor: middle; fill: var(--muted) !important; font-family: var(--font-num) !important; }
 .sw { fill: var(--mod); stroke: var(--modline); stroke-width: 1.5; }
 .swi { fill: none; stroke: var(--modline); stroke-width: 1.2; }
@@ -254,7 +257,7 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
     <div class="row"><button data-view="all">Celek</button><button data-view="rooms">Místnosti</button><button data-view="rh2">RH2</button><button data-view="rh1">RH1</button><button data-view="fve">FVE</button></div>
     <input id="q" type="search" list="ids" placeholder="Najít kabel nebo prvek (např. S3.a-T2, ZV4, Z3)">
     <datalist id="ids"></datalist>
-    <div class="hint">Kolečko = zoom, tažení = posun. Klik na tlačítko = stisk, na světlo = ovládání z HA.</div>
+    <div class="hint">Kolečko = zoom, tažení = posun. Klikat jde na tlačítka, vypínače, termostaty (nastavení teploty) a čidla. Světla a motory jen ukazují stav.</div>
   </div>
   <div class="sec"><div class="cap">Vybraný prvek</div><div id="info"><p class="muted">Najeď nebo klikni na prvek.</p></div></div>
   <div class="sec"><div class="cap">Co se stalo</div><ul id="log"></ul></div>
@@ -272,6 +275,6 @@ label.chk { display: flex; gap: 6px; align-items: center; font-size: 12px; curso
   <span>FVE<b id="e-pv"></b></span><span>Spotřeba<b id="e-house"></b></span><span>Baterie<b id="e-bat"></b></span><span>Síť<b id="e-grid"></b></span><span><b id="e-state"></b></span>
 </div>
 <div id="tip" hidden></div>
-<script type="module" src="app.js?v=202612162"></script>
+<script type="module" src="app.js?v=202612164"></script>
 </body>
 </html>

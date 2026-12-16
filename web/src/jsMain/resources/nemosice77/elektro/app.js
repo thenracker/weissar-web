@@ -1,6 +1,6 @@
 // RD Nemošice 77 – interactive wiring simulator (RH1 + RH2 + FVE).
 // Pure SVG + DOM, no dependencies. World coordinates are in "drawing units" (≈ px at zoom 1).
-import { ROOMS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND, SWITCH_LOOP } from './data.js?v=202612163';
+import { ROOMS, VOIDS, LIGHTS, BUTTONS, BLINDS, FANS, SENSORS, LOOPS, MISC, NOTE_CLASSIC, NOTE_BLIND, SWITCH_LOOP } from './data.js?v=202612164';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = document.getElementById('sv');
@@ -75,6 +75,8 @@ dev({ id: 'RZ1-TP', k: 'rz', room: '1.06', man: 'RZ1', ct: 'JYTY 14×1', grp: '2
 dev({ id: 'RZ2-TP', k: 'rz', room: '2.08', man: 'RZ2', ct: 'JYTY 12×1', grp: '24' });
 dev({ id: 'PERGOLA', k: 'per', room: '1.09', ct: 'CYKY-J 5×1,5 (rezerva)', grp: '230' });
 
+// outputs are not clickable: only switches/buttons, thermostats and sensors are (Petr)
+const PASSIVE = new Set(['lt', 'ltc', 'bl', 'fan', 'led', 'rz', 'tv', 'per']);
 const KORD = ['btn', 'swc', 'bbl', 'lt', 'ltc', 'bl', 'fan', 'th', 'pir', 'h', 'led', 'vc', 'tv', 'rz', 'per'];
 const KNAME = {
   btn: 'tlačítko světla', swc: 'klasický vypínač', bbl: 'tlačítko žaluzie', lt: 'světlo (Unipi)', ltc: 'světlo (klasický vypínač)', bl: 'žaluzie – motor',
@@ -316,14 +318,18 @@ iw('w:SVC:T-VENKU', 'SVC.tT-VENKU', 'P.t1W', 'D', L2);
 }
 
 // ---------------------------------------------------------------- rooms + devices
-const FL = { 1: { x: 60, y: 150, t: '1.NP' }, 2: { x: 60, y: 1170, t: '2.NP' } };
+const FL = { 1: { x: 60, y: 150, t: '1.NP' }, 2: { x: 60, y: 1200, t: '2.NP' } };
 const CELL_W = 60, CELL_H = 66;
 const roomDevs = {};
 for (const d of devs) (roomDevs[d.room] ||= []).push(d);
 for (const k in roomDevs) roomDevs[k].sort((a, b) => KORD.indexOf(a.k) - KORD.indexOf(b.k));
 
 for (const f of [1, 2]) {
-  T(LY.rooms, FL[f].x, FL[f].y - 22, FL[f].t + ' · schéma místností (není v měřítku)', 'flt');
+  T(LY.rooms, FL[f].x, FL[f].y - 58, FL[f].t + ' · rozmístění podle půdorysu (není v měřítku)', 'flt');
+  for (const v of VOIDS.filter((x) => x.f === f)) {
+    E('rect', { x: FL[f].x + v.x, y: FL[f].y + v.y, width: v.w, height: v.h, rx: 6, class: 'roomv' }, LY.rooms);
+    T(LY.rooms, FL[f].x + v.x + v.w / 2, FL[f].y + v.y + v.h / 2, v.n, 'roomvt mid');
+  }
 }
 for (const r of ROOMS) {
   const fx = FL[r.f].x + r.x, fy = FL[r.f].y + r.y;
@@ -339,7 +345,8 @@ for (const r of ROOMS) {
     d.cx = fx + 8 + CELL_W / 2 + c * CELL_W;
     d.cy = fy + 26 + CELL_H / 2 - 4 + row * CELL_H;
     d.vx = d.cx + 21 + (row % 3) * 2.4;
-    d.corr = FL[r.f].y + r.y + r.h + 4;
+    d.corr = r.up ? fy - 4 : fy + r.h + 4;
+    d.up = !!r.up;
     drawDevice(d);
   });
 }
@@ -351,7 +358,7 @@ function lampSym(g, cx, cy) {
   return glow;
 }
 function drawDevice(d) {
-  const g = E('g', { class: 'dev d-' + d.k, 'data-id': 'dev:' + d.id }, LY.dev);
+  const g = E('g', { class: 'dev d-' + d.k + (PASSIVE.has(d.k) ? ' passive' : ''), 'data-id': 'dev:' + d.id }, LY.dev);
   const { cx, cy } = d;
   d.el = g;
   let lab = d.id;
@@ -459,7 +466,8 @@ const byCorr = {};
 for (const c of cables) (byCorr[c.d.corr] ||= []).push(c);
 for (const list of Object.values(byCorr)) {
   list.sort((a, b) => b.d.vx - a.d.vx);
-  list.forEach((c, k) => { c.cy = c.d.corr + 3 + (k % 26) * 1.65; });
+  const sp = Math.min(1.65, 40 / list.length);
+  list.forEach((c, k) => { c.cy = c.d.corr + (c.d.up ? -1 : 1) * (3 + k * sp); });
 }
 cables.forEach((c, i) => {
   const { d, t } = c;
@@ -696,18 +704,6 @@ function clickDevice(d, ev) {
       log(`${tag(d.id)} (${esc(roomName(d.room))}): klasický vypínač ${S.relay[d.light] ? 'sepne' : 'rozepne'} → fáze z jističe ${tag('FA-' + LIGHTS[d.light].fa)} v RH1 kabelem k vypínači → od vypínače kabelem ke světlu ${tag(d.light)} (${esc(LIGHTS[d.light].desc)}). Bez Unipi.`);
       break;
     case 'bbl': pressBlind(d, ev.target.dataset.half || (ev.offsetY < 0 ? 'u' : 'u')); break;
-    case 'lt':
-      if (!S.unipi) { log(`${tag(d.id)}: Unipi bez napájení.`); break; }
-      S.relay[d.id] = !S.relay[d.id];
-      log(`${tag(d.id)} z aplikace: HA → Modbus TCP → Mervis ${S.relay[d.id] ? 'zapne' : 'vypne'} → ${lightChain(d.id)}.`);
-      break;
-    case 'ltc': clickDevice(DEV[SWITCH_OF[d.id]], ev); return;
-    case 'bl': {
-      const b = S.blind[d.blind];
-      const btn = DEV[d.blind + '-T'];
-      pressBlind(btn, b.dir !== 0 ? (b.dir < 0 ? 'u' : 'd') : b.pos > 50 ? 'u' : 'd');
-      break;
-    }
     case 'pir': {
       if (!S.unipi) { log(`${tag(d.id)}: Unipi bez napájení.`); break; }
       pulse(paths(d).c, 900);
@@ -1174,6 +1170,7 @@ svg.addEventListener('click', (e) => {
   if (!t) { selected = null; drawSel(null); renderInfo(''); return; }
   const id = t.dataset.id;
   if (id === 'ui:sun') { setSun(!S.sun); return; }
+  if (id.startsWith('dev:') && PASSIVE.has(DEV[id.slice(4)].k)) return;
   select(id, true);
   if (id.startsWith('dev:')) clickDevice(DEV[id.slice(4)], e);
 });
@@ -1185,7 +1182,7 @@ function hover(e) {
   const id = t ? t.dataset.id : null;
   if (id !== hoverId) {
     hoverId = id;
-    if (id && !id.startsWith('ui:') && !id.startsWith('room:') && !id.startsWith('cab:')) drawSel(id);
+    if (id && !id.startsWith('ui:') && !id.startsWith('room:') && !id.startsWith('cab:') && !(id.startsWith('dev:') && PASSIVE.has(DEV[id.slice(4)].k))) drawSel(id);
     else drawSel(selected);
   }
   if (id && !id.startsWith('cab:')) {
@@ -1255,7 +1252,7 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIE
 if (innerWidth < 700) $('#panel').classList.add('collapsed');
 fit(VIEWS[location.hash.slice(1)] || VIEWS.all);
 $('#sunpctv').textContent = S.sunPct + ' %';
-log('Klikni na tlačítko v místnosti, na světlo nebo žaluzii. Uvidíš, které relé sepne a kudy teče proud.');
+log('Klikni na tlačítko nebo vypínač v místnosti, případně na termostat. Uvidíš, které relé sepne a kudy teče proud.');
 let last = now(), acc = 0;
 function frame() {
   const t = now();
