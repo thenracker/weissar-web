@@ -41,8 +41,8 @@ export const LIGHTS = {
   'S2.c': { room: '1.05', n: 1, ro: 3, fa: 'SV1', desc: 'nástěnné, schodiště' },
   'S3.a': { room: '1.02', n: 9, ro: 4, fa: 'SV2', via: 'K1', desc: '9 stropních (přes stykač kvůli náběhu LED)' },
   'S4.a': { room: '1.02', n: 1, ro: 5, fa: 'SV2', via: 'Z5', w: 30, desc: 'ambientní LED pásek 24 V, bez tlačítka' },
-  'S4.c': { room: '1.11', n: 1, ro: 6, fa: 'SV3', desc: 'strop' },
-  'S4.d': { room: '1.12', n: 2, ro: 7, fa: 'SV3', desc: '2 stropní' },
+  'S4.c': { room: '1.11', n: 1, fa: 'SV3', classic: true, desc: 'strop, klasický vypínač' },
+  'S4.d': { room: '1.12', n: 2, fa: 'SV3', classic: true, desc: '2 stropní, klasický vypínač' },
   'S5.a': { room: '1.01', n: 1, ro: 8, fa: 'SV2', desc: 'zádveří' },
   'S5.b': { room: 'ven', n: 1, ro: 9, fa: 'SV4', desc: 'u vchodu, IP44 s vlastním pohybovým čidlem' },
   'S5.c': { room: 'ven', n: 1, ro: 10, fa: 'SV4', desc: 'u kuchyně, IP44 s vlastním pohybovým čidlem' },
@@ -52,7 +52,7 @@ export const LIGHTS = {
   'S6.b': { room: '1.10', n: 4, ro: 14, fa: 'SV6', desc: '4 stropní' },
   'S20.a': { room: '2.03', n: 5, ro: 15, fa: 'SV8', desc: '5 svítidel, chodba 2.03 + 2.05' },
   'S21.a': { room: '2.01', n: 2, ro: 16, fa: 'SV8', desc: '2 svítidla' },
-  'S21.d': { room: '2.04', n: 2, ro: 17, fa: 'SV8', desc: '2 svítidla' },
+  'S21.d': { room: '2.04', n: 2, fa: 'SV8', classic: true, desc: '2 svítidla, klasický vypínač' },
   'S22.a': { room: '2.06', n: 2, ro: 18, fa: 'SV9', desc: '2 svítidla' },
   'S22.d': { room: '2.09', n: 3, ro: 19, fa: 'SV9', desc: '3 svítidla' },
   // classic switch, straight from an RH1 breaker (not in Unipi)
@@ -67,6 +67,10 @@ export const LIGHTS = {
   'S22.b': { room: '2.07', n: 1, fa: 'SV9', classic: true, desc: '1 svítidlo, klasický vypínač' },
   'S22.c': { room: '2.08', n: 1, fa: 'SV9', classic: true, desc: '1 svítidlo, klasický vypínač' },
 };
+
+// Bathrooms and WCs use classic switches (decision 16. 12. 2026): the former button cable becomes
+// the switch loop to RH1 (L out + switched L back on a terminal), Patron DI 11, 12, 27 and RO 6, 7, 17 are spare
+export const SWITCH_LOOP = { 'S4.c': 'S4.c-T1', 'S4.d': 'S4.d-T1', 'S21.d': 'S21.d-T1' };
 
 // Light buttons: Patron DI 1–29 (order of the I/O map), old T number from the cable table
 export const BUTTONS = [
