@@ -2,35 +2,41 @@
 // Sources: cable table (kabely.csv, 87 cables), Unipi I/O map (22. 11. 2026),
 // RH2 layout v2 (14. 12. 2026), project D.2.5.8 (RH1). Items marked `unv` are not verified yet.
 
-// Rooms: floor-relative boxes of the symbolic plan (not to scale)
+// Rooms laid out after the real floor plan (3D model walls), stretched so every room fits its devices.
+// up = the room's cables leave through a corridor above the floor (rooms along the north wall), else below.
 export const ROOMS = [
-  // 1.NP, row A
-  { id: '1.04', n: 'Pokoj', f: 1, x: 0, y: 0, w: 250, h: 250 },
-  { id: '1.05', n: 'Schodiště', f: 1, x: 260, y: 0, w: 170, h: 250 },
-  { id: '1.06', n: 'Technická', f: 1, x: 440, y: 0, w: 190, h: 250 },
-  { id: '1.07', n: 'Prádelna', f: 1, x: 640, y: 0, w: 160, h: 250 },
-  { id: '1.08', n: 'Spíž', f: 1, x: 810, y: 0, w: 130, h: 250 },
-  // row B
-  { id: '1.03', n: 'Pracovna', f: 1, x: 0, y: 300, w: 250, h: 300 },
-  { id: '1.02', n: 'Chodba', f: 1, x: 260, y: 300, w: 340, h: 300 },
-  { id: '1.11', n: 'WC', f: 1, x: 610, y: 300, w: 160, h: 300 },
-  { id: '1.12', n: 'Koupelna', f: 1, x: 780, y: 300, w: 160, h: 300 },
-  // row C
-  { id: '1.01', n: 'Zádveří', f: 1, x: 0, y: 650, w: 250, h: 230 },
-  { id: '1.10', n: 'Kuchyň', f: 1, x: 260, y: 650, w: 340, h: 230 },
-  { id: '1.09', n: 'Obývák', f: 1, x: 610, y: 650, w: 330, h: 230 },
-  { id: 'ven', n: 'Venku', f: 1, x: 950, y: 650, w: 150, h: 230 },
-  // 2.NP, row A
-  { id: '2.01', n: 'Pokoj', f: 2, x: 0, y: 0, w: 250, h: 250 },
-  { id: '2.02', n: 'WC', f: 2, x: 260, y: 0, w: 170, h: 250 },
-  { id: '2.04', n: 'Koupelna', f: 2, x: 440, y: 0, w: 230, h: 250 },
-  { id: '2.05', n: 'Čítárna', f: 2, x: 680, y: 0, w: 260, h: 250 },
-  // row B
-  { id: '2.06', n: 'Pokoj', f: 2, x: 0, y: 300, w: 250, h: 290 },
-  { id: '2.07', n: 'Sklad', f: 2, x: 260, y: 300, w: 130, h: 290 },
-  { id: '2.08', n: 'Šatna', f: 2, x: 400, y: 300, w: 130, h: 290 },
-  { id: '2.03', n: 'Chodba', f: 2, x: 540, y: 300, w: 230, h: 290 },
-  { id: '2.09', n: 'Ložnice', f: 2, x: 780, y: 300, w: 160, h: 290 },
+  // 1.NP, north wall: pokoj, stairs, technická, prádelna, spíž; obývák along the whole east side
+  { id: '1.04', n: 'Pokoj', f: 1, x: 0, y: 0, w: 250, h: 320, up: true },
+  { id: '1.05', n: 'Schodiště', f: 1, x: 260, y: 0, w: 190, h: 250, up: true },
+  { id: '1.06', n: 'Technická', f: 1, x: 460, y: 0, w: 140, h: 250, up: true },
+  { id: '1.07', n: 'Prádelna', f: 1, x: 610, y: 0, w: 150, h: 250, up: true },
+  { id: '1.08', n: 'Spíž', f: 1, x: 770, y: 0, w: 90, h: 250, up: true },
+  { id: '1.09', n: 'Obývák', f: 1, x: 870, y: 0, w: 230, h: 650, up: true },
+  // middle: pracovna, chodba from the stairs to the entrance, WC above koupelna, kuchyň
+  { id: '1.03', n: 'Pracovna', f: 1, x: 0, y: 330, w: 250, h: 320 },
+  { id: '1.02', n: 'Chodba', f: 1, x: 260, y: 260, w: 190, h: 390 },
+  { id: '1.11', n: 'WC', f: 1, x: 460, y: 260, w: 200, h: 180 },
+  { id: '1.12', n: 'Koupelna', f: 1, x: 460, y: 450, w: 200, h: 200 },
+  { id: '1.10', n: 'Kuchyň', f: 1, x: 670, y: 260, w: 190, h: 390 },
+  // south: entrance porch below the corridor, outside by the terrace
+  { id: '1.01', n: 'Zádveří', f: 1, x: 260, y: 700, w: 190, h: 170 },
+  { id: 'ven', n: 'Venku', f: 1, x: 870, y: 700, w: 230, h: 170 },
+  // 2.NP, north: kids' room, WC, stairwell, bathroom, gallery
+  { id: '2.01', n: 'Pokoj', f: 2, x: 0, y: 0, w: 250, h: 325, up: true },
+  { id: '2.02', n: 'WC', f: 2, x: 260, y: 0, w: 190, h: 250, up: true },
+  { id: '2.04', n: 'Koupelna', f: 2, x: 570, y: 0, w: 200, h: 250, up: true },
+  { id: '2.05', n: 'Čítárna', f: 2, x: 780, y: 0, w: 180, h: 250, up: true },
+  // corridor across the house, rooms along the south side
+  { id: '2.03', n: 'Chodba', f: 2, x: 260, y: 260, w: 700, h: 130 },
+  { id: '2.06', n: 'Pokoj', f: 2, x: 0, y: 335, w: 250, h: 325 },
+  { id: '2.07', n: 'Sklad', f: 2, x: 260, y: 440, w: 130, h: 220 },
+  { id: '2.08', n: 'Šatna', f: 2, x: 400, y: 440, w: 160, h: 220 },
+  { id: '2.09', n: 'Ložnice', f: 2, x: 570, y: 440, w: 390, h: 220 },
+];
+
+// open spaces without devices, drawn dashed for orientation
+export const VOIDS = [
+  { f: 2, x: 460, y: 0, w: 100, h: 250, n: 'schodiště' },
 ];
 
 // Light circuits. ro = Patron RO number, via = 'K1' contactor / 'Z5','Z6' 24 V LED drivers,
