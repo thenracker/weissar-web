@@ -68,8 +68,9 @@ export const LIGHTS = {
   'S22.c': { room: '2.08', n: 1, fa: 'SV9', classic: true, desc: '1 svítidlo, klasický vypínač' },
 };
 
-// Bathrooms and WCs use classic switches (decision 16. 12. 2026): the former button cable becomes
-// the switch loop to RH1 (L out + switched L back on a terminal), Patron DI 11, 12, 27 and RO 6, 7, 17 are spare
+// Bathrooms and WCs use classic switches (decision 16. 12. 2026), Patron DI 11, 12, 27 and RO 6, 7, 17 are spare.
+// Classic circuit: RH1 breaker → cable → switch → cable → light. Here: switch ids that reuse a former button
+// cable from the table; the other classic lights get a switch "<light>-V"
 export const SWITCH_LOOP = { 'S4.c': 'S4.c-T1', 'S4.d': 'S4.d-T1', 'S21.d': 'S21.d-T1' };
 
 // Light buttons: Patron DI 1–29 (order of the I/O map), old T number from the cable table
