@@ -62,10 +62,9 @@ html[lang="cs"] [lang="en"], html[lang="en"] [lang="cs"] { display: none !import
 header.bar {
   position: fixed; inset: 0 0 auto; z-index: 50; height: 64px;
   display: flex; align-items: center; gap: 24px; padding: 0 var(--gutter);
-  transition: background-color .4s, backdrop-filter .4s, color .4s, transform .5s var(--ease);
+  transition: background-color .4s, backdrop-filter .4s, color .4s;
 }
 header.bar.solid { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--line); }
-header.bar.hide { transform: translateY(-100%); }
 .logo { font: 700 22px/1 var(--head); letter-spacing: -0.03em; text-decoration: none; margin-right: auto; display: flex; align-items: baseline; gap: 6px; }
 .logo i { font: 400 15px/1 var(--script); font-style: normal; opacity: .7; }
 nav.links { display: flex; gap: 22px; }
@@ -852,14 +851,11 @@ footer a:hover { color: #fff; }
   const covers = $$('[data-parallax]');
   const blobs = $$('.blob');
   const quoteWords = () => $$('.quote span[lang]:not([hidden]) .w').filter(w => w.offsetParent);
-  let lastY = scrollY, ticking = false;
+  let ticking = false;
   function onScroll() {
     const y = scrollY, h = innerHeight, max = doc.scrollHeight - h;
     prog.style.transform = `scaleX(${max > 0 ? y / max : 0})`;
     bar.classList.toggle('solid', y > h * .7);
-    bar.classList.toggle('hide', y > h && y > lastY + 4 && !body.classList.contains('menu-open'));
-    if (y < lastY - 4) bar.classList.remove('hide');
-    lastY = y;
     if (!reduce) {
       covers.forEach(c => {
         const r = c.parentElement.getBoundingClientRect();
