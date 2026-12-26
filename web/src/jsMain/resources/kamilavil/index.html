@@ -107,7 +107,7 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .hero {
   position: relative; min-height: 100svh; overflow: hidden; isolation: isolate;
   background: var(--lime); color: #fff;
-  display: grid; place-items: center; text-align: center; padding: 100px var(--gutter) 80px;
+  display: grid; place-items: center; text-align: center; padding: 100px var(--gutter) 170px;
 }
 .hero::before { /* soft light following the pointer */
   content: ""; position: absolute; inset: -20%; z-index: -1;
@@ -133,25 +133,32 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .blob img { width: 100%; height: 100%; object-fit: cover; }
 .blob.b1 { width: clamp(130px, 17vw, 270px); aspect-ratio: 4/5; left: 4%; top: 12%; animation-delay: 0s, .6s; }
 .blob.b2 { width: clamp(110px, 15vw, 240px); aspect-ratio: 3/4; right: 7%; top: 12%; animation-delay: -5s, .8s; }
-.blob.b3 { width: clamp(120px, 17vw, 270px); aspect-ratio: 5/4; right: 12%; bottom: 9%; animation-delay: -9s, 1s; }
-.blob.b4 { width: clamp(90px, 11vw, 180px); aspect-ratio: 1; left: 14%; bottom: 10%; animation-delay: -3s, 1.2s; }
+.blob.b3 { width: clamp(120px, 17vw, 270px); aspect-ratio: 5/4; right: 12%; bottom: 15%; animation-delay: -9s, 1s; }
+.blob.b4 { width: clamp(90px, 11vw, 180px); aspect-ratio: 1; left: 14%; bottom: 17%; animation-delay: -3s, 1.2s; }
 @keyframes morph {
   0% { border-radius: 58% 42% 46% 54% / 52% 58% 42% 48%; }
   50% { border-radius: 40% 60% 62% 38% / 44% 40% 60% 56%; }
   100% { border-radius: 50% 50% 34% 66% / 62% 44% 56% 38%; }
 }
 @keyframes pop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
-.scroll-cue { position: absolute; bottom: 26px; left: 50%; translate: -50% 0; z-index: 2; color: var(--ink); font: 600 12px/1 var(--head); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fade 1s 1.8s forwards; }
+.scroll-cue { position: absolute; bottom: calc(clamp(22px, 3.2vw, 40px) + 60px); left: 50%; translate: -50% 0; z-index: 2; color: var(--ink); font: 600 12px/1 var(--head); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fade 1s 1.8s forwards; }
 .scroll-cue::after { content: ""; width: 1.5px; height: 40px; background: currentColor; transform-origin: top; animation: line 2s ease-in-out infinite; }
 @keyframes line { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 
-/* ---------- marquee ---------- */
-.marquee { background: var(--ink); color: #fff; overflow: hidden; padding: 22px 0; position: relative; z-index: 2; }
+/* ---------- marquee: frosted strip at the bottom of the hero ---------- */
+.marquee {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; overflow: hidden; padding: 18px 0; color: #fff;
+  background: linear-gradient(to bottom, rgba(255,255,255,.06), rgba(255,255,255,.26));
+  backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15);
+  border-top: 1px solid rgba(255,255,255,.5);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
 .marquee .track { display: flex; width: max-content; animation: slide 32s linear infinite; }
 .marquee:hover .track { animation-play-state: paused; }
-.marquee span { font: 700 clamp(28px, 4.5vw, 54px)/1 var(--head); letter-spacing: -0.03em; padding: 0 28px; display: flex; align-items: center; gap: 56px; white-space: nowrap; }
-.marquee span::after { content: ""; width: .55em; height: .55em; background: var(--lime); border-radius: 58% 42% 46% 54% / 52% 58% 42% 48%; }
-.marquee span:nth-child(even) { -webkit-text-stroke: 1.5px #fff; color: transparent; }
+.marquee span { font: 700 clamp(22px, 3.2vw, 40px)/1 var(--head); text-shadow: 0 4px 24px rgba(40, 90, 10, .18); letter-spacing: -0.03em; padding: 0 28px; display: flex; align-items: center; gap: 56px; white-space: nowrap; }
+.marquee span::after { content: ""; width: .4em; height: .4em; background: rgba(255,255,255,.75); border-radius: 58% 42% 46% 54% / 52% 58% 42% 48%; }
+.marquee span:nth-child(even) { color: rgba(13, 20, 26, .5); text-shadow: none; }
 @keyframes slide { to { transform: translateX(-50%); } }
 
 /* ---------- generic section ---------- */
@@ -335,8 +342,8 @@ footer a:hover { color: #fff; }
   .hero { padding-top: 120px; }
   .blob.b1 { left: -6%; top: 10%; }
   .blob.b2 { right: -5%; top: 14%; }
-  .blob.b3 { right: -4%; bottom: 12%; }
-  .blob.b4 { left: 4%; bottom: 16%; }
+  .blob.b3 { right: -4%; bottom: 15%; }
+  .blob.b4 { left: 4%; bottom: 19%; }
   .cover { height: 86svh; }
   .process .pics { height: 120vw; }
   .contact .row a { flex: 1 1 100%; justify-content: center; }
@@ -408,14 +415,14 @@ footer a:hover { color: #fff; }
     <p class="tag" data-type-cs="Sklo · Autorský design · Materiálové experimenty" data-type-en="Glass · Author design · Material experiments"><span class="tx"></span><span class="caret"></span></p>
   </div>
   <a class="scroll-cue" href="#autorka"><span lang="cs">Posunout</span><span lang="en">Scroll</span></a>
+  <div class="marquee" aria-hidden="true">
+    <div class="track">
+      <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
+      <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
+    </div>
+  </div>
 </section>
 
-<div class="marquee" aria-hidden="true">
-  <div class="track">
-    <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
-    <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
-  </div>
-</div>
 
 <!-- ================= ABOUT ================= -->
 <section class="about" id="autorka" data-bg="#fbfbf6" data-fg="#0d141a">
