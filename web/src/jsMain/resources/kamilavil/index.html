@@ -10,7 +10,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Kamila Vil – sklo a autorský design">
 <meta property="og:description" content="Portfolio kolekcí Forbidden Fruits, Spiky, Marshmallow a Cut.">
-<meta property="og:image" content="https://weissar.dev/kamilavil/img/ff-group.webp">
+<meta property="og:image" content="https://weissar.dev/kamilavil/img/ff-group-1440.webp">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%2389d957'/%3E%3Cstop offset='1' stop-color='%23c9e265'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 4c15 0 28 9 28 27S47 60 31 60 4 49 4 32 17 4 32 4z'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-weight='700' font-size='30' fill='%23fff'%3EKV%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,7 +35,7 @@
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
-html, body { margin: 0; }
+html, body { margin: 0; overflow-x: clip; }
 body {
   background: var(--bg); color: var(--fg);
   font: 400 16px/1.65 var(--body);
@@ -45,6 +45,8 @@ body {
   --line: color-mix(in srgb, var(--fg) 14%, transparent);
 }
 img { display: block; max-width: 100%; }
+/* blurred 20px placeholder painted under every photo until the real one arrives */
+img[style*="background-image"] { background-size: cover; background-position: center; background-color: rgba(127,127,127,.12); }
 a { color: inherit; }
 ::selection { background: var(--lime-1); color: var(--ink); }
 h1, h2, h3 { font-family: var(--head); font-weight: 700; letter-spacing: -0.03em; line-height: .95; margin: 0; }
@@ -301,7 +303,6 @@ footer a:hover { color: #fff; }
 .lb.open { opacity: 1; visibility: visible; }
 .lb .stage { position: relative; display: grid; place-items: center; padding: 64px 70px 10px; min-height: 0; }
 .lb img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 12px; transition: opacity .3s, transform .5s var(--ease); }
-.lb img.swap { opacity: 0; transform: scale(.96); }
 .lb .cap { text-align: center; padding: 14px var(--gutter) max(22px, env(safe-area-inset-bottom)); font: 600 16px/1.4 var(--head); }
 .lb .cap small { display: block; opacity: .6; font-weight: 500; font-size: 13px; margin-top: 4px; }
 .lb button { all: unset; cursor: pointer; position: absolute; width: 50px; height: 50px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); transition: background-color .3s; }
@@ -321,7 +322,7 @@ footer a:hover { color: #fff; }
   .burger { display: block; }
   .about .grid, .story, .process .grid { grid-template-columns: 1fr; }
   .about .photo { max-width: 420px; margin: 0 auto; width: 100%; }
-  .about .photo .sticker { right: -8px; width: 104px; height: 104px; }
+  .about .photo .sticker { right: 6px; width: 104px; height: 104px; }
   .story .side { order: -1; }
   .story .side .rv-img { aspect-ratio: 4/5; max-height: 72svh; }
   .story .side img { height: 100%; object-fit: cover; }
@@ -405,10 +406,10 @@ footer a:hover { color: #fff; }
 <main>
 <!-- ================= HERO ================= -->
 <section class="hero" id="home" data-bg="#89d957" data-fg="#0d141a">
-  <div class="blob b1" data-depth="0.6"><img src="img/lici-s.webp" alt="" fetchpriority="high"></div>
-  <div class="blob b2" data-depth="-0.5"><img src="img/spiky-cervena-s.webp" alt=""></div>
-  <div class="blob b3" data-depth="0.4"><img src="img/mini-1-s.webp" alt=""></div>
-  <div class="blob b4" data-depth="-0.8"><img src="img/cut-trio-s.webp" alt=""></div>
+  <div class="blob b1" data-depth="0.6"><img src="img/lici-480.webp" style="background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAACQAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JYwAAW8O7Q323EutoAP70JdZP/+aAMwbCuUgn4/pzlUCE6ttbC+nZvetICJDn8jsN4Ol8pPJ7F00+ICs5laAxI5twAA==)" alt="" fetchpriority="high"></div>
+  <div class="blob b2" data-depth="-0.5"><img src="img/spiky-cervena-480.webp" style="background-image:url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAACQBACdASoOABQAPu1kqk4ppaQiMAgBMB2JbACdMoR3GQAu2YBivhxG93ckyIAA/qJVPceCcnl9gv+QtOhJatXkI1odh5vvk9eO76Y4Tv4+7WDw7/0YB2+kvRUDeGxCOoWmZY4VQubqS7xvQ1yKQ9KAwBmpfOPqpJGULd8dn/j/rPdBiCkAyfRvNfsp5gAA)" alt=""></div>
+  <div class="blob b3" data-depth="0.4"><img src="img/mini-1-480.webp" style="background-image:url(data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaAC/OCHf4/Nl0cHmgAD+82v52cqvtuRs5s1CYPJxB+10BcexO+oQvCAr2eWoQV4/xF9W02m2gAAA)" alt=""></div>
+  <div class="blob b4" data-depth="-0.8"><img src="img/cut-trio-480.webp" style="background-image:url(data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADQAwCdASoUAA0APu1kqU2ppaOiMAgBMB2JZwAAW+pnDi0UkfZDAAAA/u/EXONFKAWcIeKUaXqS9Z8LI/Oq7zKBDAA=)" alt=""></div>
   <div>
     <h1 aria-label="Kamila Vil" class="split">Kamila Vil</h1>
     <div class="script"><span lang="cs">portfolio &amp; ceník</span><span lang="en">portfolio &amp; price list</span></div>
@@ -428,7 +429,7 @@ footer a:hover { color: #fff; }
 <section class="about" id="autorka" data-bg="#fbfbf6" data-fg="#0d141a">
   <div class="wrap grid">
     <div class="photo">
-      <div class="rv-img"><img src="img/portrait.webp" alt="Kamila Vil ve svém ateliéru" loading="lazy"></div>
+      <div class="rv-img"><img src="img/portrait-960.webp" srcset="img/portrait-480.webp 480w, img/portrait-960.webp 960w, img/portrait-1440.webp 1440w" sizes="(max-width: 900px) 90vw, 40vw" style="background-image:url(data:image/webp;base64,UklGRoYAAABXRUJQVlA4IHoAAAAQBACdASoNABQAPu1iqU2ppaQiMAgBMB2JQBOgBHq6hCkVAGvpzpiGkgD+P7w7c8eN3SJ0/EUfxbtkiPhMqELv6JVW3ImMsi2M49OjDWalOkv77nyjI1BPQt8fhV1oKz+j8xy+C7zPey/DEVtq/bHGVmBj6mBORmAAAA==)" alt="Kamila Vil ve svém ateliéru" loading="lazy"></div>
       <div class="sticker" aria-hidden="true">
         <svg viewBox="0 0 128 128"><defs><path id="circ" d="M64 64 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
           <text><textPath href="#circ">sklo · glass · design · umprum · </textPath></text>
@@ -470,7 +471,7 @@ footer a:hover { color: #fff; }
 <!-- ================= 01 FORBIDDEN FRUITS ================= -->
 <section class="chapter" id="forbidden-fruits" data-bg="#0c140e" data-fg="#f1f5ec">
   <div class="cover">
-    <div class="bgimg" data-parallax><img src="img/ff-hero.webp" alt="Kolekce Forbidden Fruits v zahradě" loading="lazy"></div>
+    <div class="bgimg" data-parallax><img src="img/ff-hero-960.webp" srcset="img/ff-hero-480.webp 480w, img/ff-hero-960.webp 960w, img/ff-hero-1440.webp 1440w" sizes="100vw" style="background-image:url(data:image/webp;base64,UklGRn4AAABXRUJQVlA4IHIAAAAQBACdASoNABQAPu1iqU2ppaOiMAgBMB2JZAC7MoACtXDj/EET4f9NAAD+3JjrkhC82uXBF6feGJzmWdypMuS5hohxSXAIZaDRdotYIrGI5/Mi8qujkYkm1m9Vn08t17hlLRhxsaaJqr0g5Zv95B3c0AA=)" alt="Kolekce Forbidden Fruits v zahradě" loading="lazy"></div>
     <div class="t">
       <span class="num">01 / 04 · <span lang="cs">Kolekce</span><span lang="en">Collection</span></span>
       <h2 class="split">Forbidden Fruits</h2>
@@ -492,11 +493,11 @@ footer a:hover { color: #fff; }
         <span lang="en">At first glance the vases may not even resemble glass. Their sculptural surface is inspired by the textures of fruit and vegetables. It invites touch and closer inspection, revealing colour transitions and the shifting texture of the material.</span>
       </p>
     </div>
-    <div class="side"><div class="rv-img" data-full="img/ff-group.webp" data-cap="Forbidden Fruits"><img src="img/ff-group-s.webp" alt="Pět váz Forbidden Fruits na kmeni" loading="lazy"></div></div>
+    <div class="side"><div class="rv-img" data-full="img/ff-group-1440.webp" data-cap="Forbidden Fruits"><img src="img/ff-group-960.webp" srcset="img/ff-group-480.webp 480w, img/ff-group-960.webp 960w, img/ff-group-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAAAQBACdASoNABQAPu1iqU2ppaOiMAgBMB2JQBdmUABwSFMGTHDKS9lBsAD+7EhvRbrVeV5WEk4qZoyp7cZAWsEJJ+USiNURDFGs/QIeM0Mk4tTtuXeYyMwLWz1fmIMsYYJV3vSxPX269ggA)" alt="Pět váz Forbidden Fruits na kmeni" loading="lazy"></div></div>
   </div>
   <div class="pieces">
-    <figure class="piece rv" data-full="img/lici.webp" data-cap="Liči · Forbidden Fruits">
-      <div class="ph"><img src="img/lici-s.webp" alt="Váza Liči" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" data-full="img/lici-1440.webp" data-cap="Liči · Forbidden Fruits">
+      <div class="ph"><img src="img/lici-960.webp" srcset="img/lici-480.webp 480w, img/lici-960.webp 960w, img/lici-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAACQAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JYwAAW8O7Q323EutoAP70JdZP/+aAMwbCuUgn4/pzlUCE6ttbC+nZvetICJDn8jsN4Ol8pPJ7F00+ICs5laAxI5twAA==)" alt="Váza Liči" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Liči</span><span lang="en">Lychee</span> <span class="price">16 000 Kč</span></h3>
         <dl>
@@ -506,8 +507,8 @@ footer a:hover { color: #fff; }
         </dl>
       </figcaption>
     </figure>
-    <figure class="piece rv" style="--d:.1s" data-full="img/kaktus.webp" data-cap="Kaktus · Forbidden Fruits">
-      <div class="ph"><img src="img/kaktus-s.webp" alt="Váza Kaktus" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" style="--d:.1s" data-full="img/kaktus-1440.webp" data-cap="Kaktus · Forbidden Fruits">
+      <div class="ph"><img src="img/kaktus-960.webp" srcset="img/kaktus-480.webp 480w, img/kaktus-960.webp 960w, img/kaktus-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAQBACdASoNABQAPu1iqU2ppaQiMAgBMB2JYwC7ACP7qHr6/HoBbWk9AAD+8tax4zxCX0nPv2nfMWQvBrGasY0xAttWkloHIlAqAsGyCy0xCf3+pPoqt2HQx550WDY1AAA=)" alt="Váza Kaktus" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Kaktus</span><span lang="en">Cactus</span> <span class="price">14 000 Kč</span></h3>
         <dl>
@@ -517,8 +518,8 @@ footer a:hover { color: #fff; }
         </dl>
       </figcaption>
     </figure>
-    <figure class="piece rv" style="--d:.2s" data-full="img/salak.webp" data-cap="Salak · Forbidden Fruits">
-      <div class="ph"><img src="img/salak-s.webp" alt="Váza Salak" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" style="--d:.2s" data-full="img/salak-1440.webp" data-cap="Salak · Forbidden Fruits">
+      <div class="ph"><img src="img/salak-960.webp" srcset="img/salak-480.webp 480w, img/salak-960.webp 960w, img/salak-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAADwAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JQBdgBDwu4gQ6s5g7RcTAAP7y3BtxFltamyzCnWePDsISBgpp92VKGxvjNZ+LLHewP3FdoO5zRu4sBmvTdQDUdFoCX0wpo0uAAA==)" alt="Váza Salak" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>Salak <span class="price">14 000 Kč</span></h3>
         <dl>
@@ -531,10 +532,10 @@ footer a:hover { color: #fff; }
   </div>
   <p class="swipe-hint"><span lang="cs">posuň do strany</span><span lang="en">swipe</span></p>
   <div class="mosaic">
-    <div class="rv-img tall" data-full="img/ff-d1.webp" data-cap="Forbidden Fruits"><img src="img/ff-d1-s.webp" alt="Vázy v trávě" loading="lazy"></div>
-    <div class="rv-img" style="--d:.1s" data-full="img/ff-d2.webp" data-cap="Forbidden Fruits · detail"><img src="img/ff-d2-s.webp" alt="Detail povrchu s trny" loading="lazy"></div>
-    <div class="rv-img tall" style="--d:.2s" data-full="img/ff-d4.webp" data-cap="Forbidden Fruits"><img src="img/ff-d4-s.webp" alt="Dvě vázy mezi listy" loading="lazy"></div>
-    <div class="rv-img" style="--d:.15s" data-full="img/ff-d3.webp" data-cap="Forbidden Fruits · detail"><img src="img/ff-d3-s.webp" alt="Detail strukturovaného povrchu" loading="lazy"></div>
+    <div class="rv-img tall" data-full="img/ff-d1-1440.webp" data-cap="Forbidden Fruits"><img src="img/ff-d1-960.webp" srcset="img/ff-d1-480.webp 480w, img/ff-d1-960.webp 960w, img/ff-d1-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACwAwCdASoNABQAPu1iqk2ppaQiMAgBMB2JYwCdACHaRd7hCimnwAD+8QtwYqtYYku/Pp/wI2c7KSLvK9dXDPrxRjnKxizG8P84oNI97f32x+CpkNIrzoZolXjg6usfTYgAAA==)" alt="Vázy v trávě" loading="lazy"></div>
+    <div class="rv-img" style="--d:.1s" data-full="img/ff-d2-1440.webp" data-cap="Forbidden Fruits · detail"><img src="img/ff-d2-960.webp" srcset="img/ff-d2-480.webp 480w, img/ff-d2-960.webp 960w, img/ff-d2-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAAAwBACdASoNABQAPu1iqU2ppaOiMAgBMB2JQBdmUABv6yCIPtpcvF7smoAA/kEvs6HR0u4MnoUTTSye4QoUUuHGuYju8qWsP3tBg99zFEhC+UoKcsNPSWF7JkDCaAAA)" alt="Detail povrchu s trny" loading="lazy"></div>
+    <div class="rv-img tall" style="--d:.2s" data-full="img/ff-d4-1440.webp" data-cap="Forbidden Fruits"><img src="img/ff-d4-960.webp" srcset="img/ff-d4-480.webp 480w, img/ff-d4-960.webp 960w, img/ff-d4-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAwAwCdASoNABQAPu1iqU2ppaOiMAgBMB2JYwCdABrGwAAAAP7l7Ia4nOkczkCKertXCw+knGlpR5p4NQ00a4YibYu9e/2XxC5cY4qGTGogwjoQY9/8l4F5qk81K2owAAA=)" alt="Dvě vázy mezi listy" loading="lazy"></div>
+    <div class="rv-img" style="--d:.15s" data-full="img/ff-d3-1440.webp" data-cap="Forbidden Fruits · detail"><img src="img/ff-d3-960.webp" srcset="img/ff-d3-480.webp 480w, img/ff-d3-960.webp 960w, img/ff-d3-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRnAAAABXRUJQVlA4IGQAAAAQBACdASoNABQAPu1iqU2ppaOiMAgBMB2JQBdgBH2YzudOGGSsZyuHAAD+72hsd2d1f6pFOYwnSRBSsR6hzN0F1uqzrBz1boxhhle6m2udDu1P4h9Ke5gAMWPcn6TZ9VxngAAA)" alt="Detail strukturovaného povrchu" loading="lazy"></div>
   </div>
   <div class="tech">
     <details class="rv">
@@ -553,7 +554,7 @@ footer a:hover { color: #fff; }
 <!-- ================= 02 SPIKY ================= -->
 <section class="chapter" id="spiky" data-bg="#eaf2fc" data-fg="#0d141a">
   <div class="cover">
-    <div class="bgimg" data-parallax><img src="img/spiky-hero.webp" alt="Detail trnů na váze Spiky" loading="lazy"></div>
+    <div class="bgimg" data-parallax><img src="img/spiky-hero-960.webp" srcset="img/spiky-hero-480.webp 480w, img/spiky-hero-960.webp 960w, img/spiky-hero-1440.webp 1440w" sizes="100vw" style="background-image:url(data:image/webp;base64,UklGRnQAAABXRUJQVlA4IGgAAABQBACdASoNABQAPu1iqU2ppaOiMAgBMB2JaACdMoADUiLViU8C/EtnC7kAAP7Y6Qumc5gtx26xkFW3gzKnP7Fuwm29Tf/z7dwVjsP/4jGvbaH7YTJwPPAprtev/jydyiHHkoBDe0AAAA==)" alt="Detail trnů na váze Spiky" loading="lazy"></div>
     <div class="t">
       <span class="num">02 / 04 · <span lang="cs">Kolekce</span><span lang="en">Collection</span></span>
       <h2 class="split">Spiky</h2>
@@ -576,25 +577,25 @@ footer a:hover { color: #fff; }
       </p>
       <span class="badge rv" style="--d:.2s"><span lang="cs">Kolekce oceněná v soutěži Diploma Selection 2025</span><span lang="en">Awarded at Diploma Selection 2025</span></span>
     </div>
-    <div class="side"><div class="rv-img" data-full="img/spiky-blue.webp" data-cap="Spiky"><img src="img/spiky-blue-s.webp" alt="Modrá váza Spiky" loading="lazy"></div></div>
+    <div class="side"><div class="rv-img" data-full="img/spiky-blue-1440.webp" data-cap="Spiky"><img src="img/spiky-blue-960.webp" srcset="img/spiky-blue-480.webp 480w, img/spiky-blue-960.webp 960w, img/spiky-blue-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAADwAwCdASoOABQAPu1kqU4ppaOiMAgBMB2JagCxC8ACSGaxlEddZcHYAPlRMrs6hMDHJexxx5ZUF9TM8WAblg77juG11Iwdvp7t1egd/Jt79Uur7ngEqGp+XEMHIaukOZCqB/M7E7DshofTZIUoAA==)" alt="Modrá váza Spiky" loading="lazy"></div></div>
   </div>
   <div class="pieces">
-    <figure class="piece rv" data-full="img/spiky-bila.webp" data-cap="Bílá · Spiky">
-      <div class="ph"><img src="img/spiky-bila-s.webp" alt="Bílá váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" data-full="img/spiky-bila-1440.webp" data-cap="Bílá · Spiky">
+      <div class="ph"><img src="img/spiky-bila-960.webp" srcset="img/spiky-bila-480.webp 480w, img/spiky-bila-960.webp 960w, img/spiky-bila-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAABQBACdASoOABQAPu1iqU2ppaOiMAgBMB2JbACdMoRwACVgRIKcQ1OfBjvAAP5xaIK5r7ij0gh8kU/G3ldB+ot7vHRY64/8jeLgpT36XTgi4OC6Jro2fZ6tzv0bRfK9390AVKOJVzhv+NpibgAAAA==)" alt="Bílá váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Bílá</span><span lang="en">White</span> <span class="price">14 000 Kč</span></h3>
         <dl><dt><span lang="cs">Výška</span><span lang="en">Height</span></dt><dd>21 cm</dd><dt><span lang="cs">Šířka</span><span lang="en">Width</span></dt><dd>13 cm</dd></dl>
       </figcaption>
     </figure>
-    <figure class="piece rv" style="--d:.1s" data-full="img/spiky-zelena.webp" data-cap="Zelená · Spiky">
-      <div class="ph"><img src="img/spiky-zelena-s.webp" alt="Zelená váza Spiky" loading="lazy" style="object-position:62% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" style="--d:.1s" data-full="img/spiky-zelena-1440.webp" data-cap="Zelená · Spiky">
+      <div class="ph"><img src="img/spiky-zelena-960.webp" srcset="img/spiky-zelena-480.webp 480w, img/spiky-zelena-960.webp 960w, img/spiky-zelena-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAABwAwCdASoNABQAPu1iqU2ppaOiMAgBMB2JZQC7ACHgArrV0tAA/vNr+bqY3GHb2geHddhDBNisQSAAAAA=)" alt="Zelená váza Spiky" loading="lazy" style="object-position:62% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Zelená</span><span lang="en">Green</span> <span class="price">27 000 Kč</span></h3>
         <dl><dt><span lang="cs">Výška</span><span lang="en">Height</span></dt><dd>33 cm</dd><dt><span lang="cs">Šířka</span><span lang="en">Width</span></dt><dd>14 cm</dd></dl>
       </figcaption>
     </figure>
-    <figure class="piece rv" style="--d:.2s" data-full="img/spiky-cervena.webp" data-cap="Červená · Spiky">
-      <div class="ph"><img src="img/spiky-cervena-s.webp" alt="Červená váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" style="--d:.2s" data-full="img/spiky-cervena-1440.webp" data-cap="Červená · Spiky">
+      <div class="ph"><img src="img/spiky-cervena-960.webp" srcset="img/spiky-cervena-480.webp 480w, img/spiky-cervena-960.webp 960w, img/spiky-cervena-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAACQBACdASoOABQAPu1kqk4ppaQiMAgBMB2JbACdMoR3GQAu2YBivhxG93ckyIAA/qJVPceCcnl9gv+QtOhJatXkI1odh5vvk9eO76Y4Tv4+7WDw7/0YB2+kvRUDeGxCOoWmZY4VQubqS7xvQ1yKQ9KAwBmpfOPqpJGULd8dn/j/rPdBiCkAyfRvNfsp5gAA)" alt="Červená váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Červená</span><span lang="en">Red</span> <span class="price ask"><span lang="cs">na objednávku</span><span lang="en">to order</span></span></h3>
         <p class="note"><span lang="cs">Aktuálně na výstavě, další kus je možné vyrobit na objednávku.</span><span lang="en">Currently on exhibition – another piece can be made to order.</span></p>
@@ -619,7 +620,7 @@ footer a:hover { color: #fff; }
 <!-- ================= 03 MARSHMALLOW ================= -->
 <section class="chapter" id="marshmallow" data-bg="#f6f3fb" data-fg="#0d141a">
   <div class="cover">
-    <div class="bgimg" data-parallax><img src="img/marsh-1.webp" alt="Fialový objekt Marshmallow" loading="lazy"></div>
+    <div class="bgimg" data-parallax><img src="img/marsh-1-960.webp" srcset="img/marsh-1-480.webp 480w, img/marsh-1-960.webp 960w, img/marsh-1-1440.webp 1440w" sizes="100vw" style="background-image:url(data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoUABEAPu1qrlCppaQiqAqpMB2JZwDIXBEcrwT0UAVVkAD+82v9EdzYL59zOLc520WGZBNxpRF7mZGM5QEVHdUyK2Vgx+SlzvHjAAAA)" alt="Fialový objekt Marshmallow" loading="lazy"></div>
     <div class="t">
       <span class="num">03 / 04 · <span lang="cs">Kolekce</span><span lang="en">Collection</span></span>
       <h2 class="split">Marshmallow</h2>
@@ -641,11 +642,11 @@ footer a:hover { color: #fff; }
         <span lang="en">Kamila Vil combines high enamel with airbrush, using layers of colour to transform the surface and the whole perception of the material. The objects are made without a rotating mould, which lets her work with freer, irregular forms. The result are objects that deliberately trick the senses and invite a closer look.</span>
       </p>
     </div>
-    <div class="side"><div class="rv-img" data-full="img/mini-2.webp" data-cap="Marshmallow"><img src="img/mini-2-s.webp" alt="Dva objekty Marshmallow" loading="lazy"></div></div>
+    <div class="side"><div class="rv-img" data-full="img/mini-2-1440.webp" data-cap="Marshmallow"><img src="img/mini-2-960.webp" srcset="img/mini-2-480.webp 480w, img/mini-2-960.webp 960w, img/mini-2-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAwBACdASoSABQAPu1qq1EppaOiqAqpMB2JaQDQGBEdnsVcDX3kzajMEjAA/u/G+G03LPFFx4oPW79RMCOIAQhKfxbG8u4iQAA=)" alt="Dva objekty Marshmallow" loading="lazy"></div></div>
   </div>
   <div class="pieces two">
-    <figure class="piece rv" data-full="img/mini-1.webp" data-cap="1. Mini · Marshmallow">
-      <div class="ph"><img src="img/mini-1-s.webp" alt="Objekt 1. Mini" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" data-full="img/mini-1-1440.webp" data-cap="1. Mini · Marshmallow">
+      <div class="ph"><img src="img/mini-1-960.webp" srcset="img/mini-1-480.webp 480w, img/mini-1-960.webp 960w, img/mini-1-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaAC/OCHf4/Nl0cHmgAD+82v52cqvtuRs5s1CYPJxB+10BcexO+oQvCAr2eWoQV4/xF9W02m2gAAA)" alt="Objekt 1. Mini" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>1. Mini <span class="price">8 000 Kč</span></h3>
         <dl>
@@ -654,8 +655,8 @@ footer a:hover { color: #fff; }
         </dl>
       </figcaption>
     </figure>
-    <figure class="piece rv" style="--d:.1s" data-full="img/mini-2.webp" data-cap="2. Mini · Marshmallow">
-      <div class="ph"><img src="img/mini-2-s.webp" alt="Objekt 2. Mini" loading="lazy" style="object-position:80% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" style="--d:.1s" data-full="img/mini-2-1440.webp" data-cap="2. Mini · Marshmallow">
+      <div class="ph"><img src="img/mini-2-960.webp" srcset="img/mini-2-480.webp 480w, img/mini-2-960.webp 960w, img/mini-2-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAwBACdASoSABQAPu1qq1EppaOiqAqpMB2JaQDQGBEdnsVcDX3kzajMEjAA/u/G+G03LPFFx4oPW79RMCOIAQhKfxbG8u4iQAA=)" alt="Objekt 2. Mini" loading="lazy" style="object-position:80% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>2. Mini <span class="price">8 000 Kč</span></h3>
         <dl>
@@ -682,7 +683,7 @@ footer a:hover { color: #fff; }
 <!-- ================= 04 CUT ================= -->
 <section class="chapter" id="cut" data-bg="#fdf5f8" data-fg="#0d141a">
   <div class="cover">
-    <div class="bgimg" data-parallax><img src="img/cut-hero.webp" alt="Ruce zvedají skleněný poklop schránky Cut" loading="lazy" style="object-position:50% 40%"></div>
+    <div class="bgimg" data-parallax><img src="img/cut-hero-960.webp" srcset="img/cut-hero-480.webp 480w, img/cut-hero-960.webp 960w, img/cut-hero-1440.webp 1440w" sizes="100vw" style="background-image:url(data:image/webp;base64,UklGRngAAABXRUJQVlA4IGwAAAAwBACdASoQABQAPu1iqU2ppaOiMAgBMB2JbADE2CLUKEnuwbwxGC5UBgQA/uclbkHJrc+u0bEtrNHCRFuEX2xAia1azLVTyeFGnK7PXBSEGbnikzpUJr6H8Vyt67FxnQbNOlfhApNXzBZQAAA=)" alt="Ruce zvedají skleněný poklop schránky Cut" loading="lazy" style="object-position:50% 40%"></div>
     <div class="t">
       <span class="num">04 / 04 · <span lang="cs">Objekt</span><span lang="en">Object</span></span>
       <h2 class="split">Cut</h2>
@@ -705,11 +706,11 @@ footer a:hover { color: #fff; }
       </p>
       <span class="badge rv" style="--d:.2s">Outstanding design · <span lang="cs">Národní cena za studentský design</span><span lang="en">National Student Design Award</span></span>
     </div>
-    <div class="side"><div class="rv-img" data-full="img/cut-white.webp" data-cap="Cut"><img src="img/cut-white-s.webp" alt="Bílá schránka Cut se střepy" loading="lazy"></div></div>
+    <div class="side"><div class="rv-img" data-full="img/cut-white-1440.webp" data-cap="Cut"><img src="img/cut-white-960.webp" srcset="img/cut-white-480.webp 480w, img/cut-white-960.webp 960w, img/cut-white-1440.webp 1440w" sizes="(max-width: 900px) 92vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRkoAAABXRUJQVlA4ID4AAADQAwCdASoUAA0APu1kqk4ppaQiMAgBMB2JaQAAW+ze50mQp7KLsAAA/vHIY1VH2zWb+KIh9vokXXw1owoAAA==)" alt="Bílá schránka Cut se střepy" loading="lazy"></div></div>
   </div>
   <div class="pieces two pair">
-    <figure class="piece rv" data-full="img/cut-trio.webp" data-cap="Cut">
-      <div class="ph"><img src="img/cut-trio-s.webp" alt="Tři schránky Cut s kožešinou" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+    <figure class="piece rv" data-full="img/cut-trio-1440.webp" data-cap="Cut">
+      <div class="ph"><img src="img/cut-trio-960.webp" srcset="img/cut-trio-480.webp 480w, img/cut-trio-960.webp 960w, img/cut-trio-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADQAwCdASoUAA0APu1kqU2ppaOiMAgBMB2JZwAAW+pnDi0UkfZDAAAA/u/EXONFKAWcIeKUaXqS9Z8LI/Oq7zKBDAA=)" alt="Tři schránky Cut s kožešinou" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>Cut <span class="price">25 000 Kč</span></h3>
         <dl>
@@ -737,8 +738,8 @@ footer a:hover { color: #fff; }
 <section class="process" id="proces" data-bg="#fbfbf6" data-fg="#0d141a">
   <div class="wrap grid">
     <div class="pics">
-      <div class="rv-img p1" data-full="img/workshop.webp" data-cap="Ve sklárně"><img src="img/workshop-s.webp" alt="Sklářská dílna u pece" loading="lazy"></div>
-      <div class="rv-img p2" style="--d:.2s" data-full="img/kamila-mask.webp" data-cap="Kamila Vil"><img src="img/kamila-mask-s.webp" alt="Kamila Vil v respirátoru u pece" loading="lazy"></div>
+      <div class="rv-img p1" data-full="img/workshop-1440.webp" data-cap="Ve sklárně"><img src="img/workshop-960.webp" srcset="img/workshop-480.webp 480w, img/workshop-960.webp 960w, img/workshop-1440.webp 1440w" sizes="(max-width: 900px) 64vw, 32vw" style="background-image:url(data:image/webp;base64,UklGRpAAAABXRUJQVlA4IIQAAACwAwCdASoPABQAPu1iqU2ppaOiMAgBMB2JYgC7ABKy6/tKRDgmuAD12jtKIFDqIf0PYOT8wAXJWNJrtLy/dV1gbLI+5DzjxIdGmUfmtFBL8tmHohqn2HP2fpPasTtMykEZb/1+9E0+lBPQvnJT+7OjZ7olOM78qTbRn0lXQ2DKz6ZNQAA=)" alt="Sklářská dílna u pece" loading="lazy"></div>
+      <div class="rv-img p2" style="--d:.2s" data-full="img/kamila-mask-1440.webp" data-cap="Kamila Vil"><img src="img/kamila-mask-960.webp" srcset="img/kamila-mask-480.webp 480w, img/kamila-mask-960.webp 960w, img/kamila-mask-1440.webp 1440w" sizes="(max-width: 900px) 64vw, 32vw" style="background-image:url(data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAACwBACdASoPABQAPu1iqU2ppaOiMAgBMB2JYgCdMoFWAE6AGRATtyqyqVjRQRqAAP6Y+NwRDHYPo9pjBXkWA7dw5dqp8LspPbQcSQPHpQqpA2SAnKPPclRGbsEuKuyWFuADqT8F29Fp+XxRkXvo9XKfJxUjvR9peJadeh8a8YrIbVSQngfMS4nYvv7ghiuIeZQ+WqUV4AA=)" alt="Kamila Vil v respirátoru u pece" loading="lazy"></div>
     </div>
     <div>
       <div class="eyebrow rv"><span lang="cs">Proces</span><span lang="en">Process</span></div>
@@ -851,7 +852,17 @@ footer a:hover { color: #fff; }
   });
 
   /* ---- reveal on scroll ---- */
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px', threshold: .05 });
+  // reveal once the photo is decoded (max 700 ms), so it never wipes in as an empty box
+  const ready = el => {
+    const img = el.querySelector('img');
+    if (!img || (img.complete && img.naturalWidth)) return Promise.resolve();
+    return Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 700))]);
+  };
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    io.unobserve(e.target);
+    ready(e.target).then(() => e.target.classList.add('in'));
+  }), { rootMargin: '0px 0px -12% 0px', threshold: .05 });
   $$('.rv, .rv-img, .cover').forEach(el => io.observe(el));
 
   /* ---- active section: body colours, dots, nav ---- */
@@ -941,13 +952,11 @@ footer a:hover { color: #fff; }
   const items = $$('[data-full]');
   function show(i) {
     idx = (i + group.length) % group.length;
-    const el = group[idx];
-    lbImg.classList.add('swap');
+    const el = group[idx], thumb = $('img', el);
+    // show the already downloaded size at once, swap to the sharp one when it lands
+    lbImg.src = thumb?.currentSrc || el.dataset.full; lbImg.alt = thumb?.alt || '';
     const img = new Image();
-    img.onload = img.onerror = () => {
-      lbImg.src = el.dataset.full; lbImg.alt = $('img', el)?.alt || '';
-      lbImg.classList.remove('swap');
-    };
+    img.onload = () => { if (group[idx] === el) lbImg.src = el.dataset.full; };
     img.src = el.dataset.full;
     lbCap.innerHTML = `${el.dataset.cap || ''}<small>${idx + 1} / ${group.length}</small>`;
     group.forEach((g, j) => { if (Math.abs(j - idx) === 1) new Image().src = g.dataset.full; });
@@ -982,6 +991,13 @@ footer a:hover { color: #fff; }
     if (sx === null) return;
     const dx = e.changedTouches[0].clientX - sx; sx = null;
     if (Math.abs(dx) > 50) show(idx + (dx < 0 ? 1 : -1));
+  });
+
+  /* ---- warm the cache: after first paint pull the remaining lazy photos one by one ---- */
+  addEventListener('load', () => {
+    const lazy = $$('img[loading="lazy"]'); let i = 0;
+    const next = () => { if (i < lazy.length) { lazy[i++].loading = 'eager'; setTimeout(next, 150); } };
+    setTimeout(next, 600);
   });
 
   /* ---- init ---- */
