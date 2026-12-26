@@ -14,7 +14,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%2389d957'/%3E%3Cstop offset='1' stop-color='%23c9e265'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M32 4c15 0 28 9 28 27S47 60 31 60 4 49 4 32 17 4 32 4z'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-family='Arial' font-weight='700' font-size='30' fill='%23fff'%3EKV%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600&family=Beth+Ellen&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Inter:wght@400;500;600&family=Caveat:wght@500;600&display=swap">
 <style>
 :root {
   --lime-1: #89d957;
@@ -29,7 +29,7 @@
   --accent: #5fae2e;
   --head: 'Quicksand', 'Avenir Next', system-ui, sans-serif;
   --body: 'Inter', system-ui, sans-serif;
-  --script: 'Beth Ellen', cursive;
+  --script: 'Caveat', cursive;
   --gutter: clamp(16px, 5vw, 72px);
   --ease: cubic-bezier(.2, .7, .1, 1);
 }
@@ -64,7 +64,7 @@ header.bar {
 header.bar.solid { background: color-mix(in srgb, var(--bg) 78%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--line); }
 header.bar.hide { transform: translateY(-100%); }
 .logo { font: 700 22px/1 var(--head); letter-spacing: -0.03em; text-decoration: none; margin-right: auto; display: flex; align-items: baseline; gap: 6px; }
-.logo i { font: 400 15px/1 var(--script); font-style: normal; opacity: .7; }
+.logo i { font: 600 22px/1 var(--script); font-style: normal; opacity: .7; }
 nav.links { display: flex; gap: 22px; }
 nav.links a { text-decoration: none; font: 600 14px/1 var(--head); position: relative; padding: 6px 0; }
 nav.links a::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: right; transition: transform .4s var(--ease); }
@@ -86,7 +86,7 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .menu-open .sheet { clip-path: circle(150% at calc(100% - 36px) 32px); visibility: visible; }
 .sheet a { font: 700 clamp(34px, 10vw, 56px)/1.1 var(--head); letter-spacing: -0.03em; text-decoration: none; opacity: 0; transform: translateY(20px); transition: opacity .5s, transform .6s var(--ease); }
 .menu-open .sheet a { opacity: 1; transform: none; }
-.sheet a small { font: 400 18px var(--script); margin-left: 10px; opacity: .6; }
+.sheet a small { font: 600 24px var(--script); margin-left: 10px; opacity: .6; }
 .menu-open header.bar { color: var(--ink) !important; background: transparent; box-shadow: none; backdrop-filter: none; }
 
 /* side dots (desktop) */
@@ -109,7 +109,7 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .hero {
   position: relative; min-height: 100svh; overflow: hidden; isolation: isolate;
   background: var(--lime); color: #fff;
-  display: grid; place-items: center; text-align: center; padding: 100px var(--gutter) 170px;
+  display: grid; place-items: center; text-align: center; padding: 100px var(--gutter) 80px;
 }
 .hero::before { /* soft light following the pointer */
   content: ""; position: absolute; inset: -20%; z-index: -1;
@@ -121,7 +121,7 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .split .sp { display: inline-block; width: .22em; }
 .split .wd { display: inline-block; white-space: nowrap; }
 @keyframes up { to { transform: none; opacity: 1; } }
-.hero .script { font: 400 clamp(26px, 4.4vw, 56px)/1 var(--script); color: var(--ink); transform: rotate(-6deg); margin: 18px 0 52px; opacity: 0; animation: fade 1.2s 1.1s forwards; position: relative; z-index: 2; }
+.hero .script { font: 600 clamp(34px, 5.8vw, 76px)/1 var(--script); color: var(--ink); transform: rotate(-6deg); margin: 18px 0 52px; opacity: 0; animation: fade 1.2s 1.1s forwards; position: relative; z-index: 2; }
 .hero .tag { font: 600 clamp(14px, 1.6vw, 18px)/1.4 var(--head); letter-spacing: .02em; min-height: 1.4em; position: relative; z-index: 2; color: var(--ink); }
 .hero .tag .caret { display: inline-block; width: 2px; height: 1.1em; background: currentColor; vertical-align: -0.2em; margin-left: 2px; animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
@@ -135,33 +135,18 @@ html[lang="cs"] .lang [data-lang="cs"], html[lang="en"] .lang [data-lang="en"] {
 .blob img { width: 100%; height: 100%; object-fit: cover; }
 .blob.b1 { width: clamp(130px, 17vw, 270px); aspect-ratio: 4/5; left: 4%; top: 12%; animation-delay: 0s, .6s; }
 .blob.b2 { width: clamp(110px, 15vw, 240px); aspect-ratio: 3/4; right: 7%; top: 12%; animation-delay: -5s, .8s; }
-.blob.b3 { width: clamp(120px, 17vw, 270px); aspect-ratio: 5/4; right: 12%; bottom: 15%; animation-delay: -9s, 1s; }
-.blob.b4 { width: clamp(90px, 11vw, 180px); aspect-ratio: 1; left: 14%; bottom: 17%; animation-delay: -3s, 1.2s; }
+.blob.b3 { width: clamp(120px, 17vw, 270px); aspect-ratio: 5/4; right: 12%; bottom: 9%; animation-delay: -9s, 1s; }
+.blob.b4 { width: clamp(90px, 11vw, 180px); aspect-ratio: 1; left: 14%; bottom: 10%; animation-delay: -3s, 1.2s; }
 @keyframes morph {
   0% { border-radius: 58% 42% 46% 54% / 52% 58% 42% 48%; }
   50% { border-radius: 40% 60% 62% 38% / 44% 40% 60% 56%; }
   100% { border-radius: 50% 50% 34% 66% / 62% 44% 56% 38%; }
 }
 @keyframes pop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
-.scroll-cue { position: absolute; bottom: calc(clamp(22px, 3.2vw, 40px) + 60px); left: 50%; translate: -50% 0; z-index: 2; color: var(--ink); font: 600 12px/1 var(--head); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fade 1s 1.8s forwards; }
+.scroll-cue { position: absolute; bottom: 26px; left: 50%; translate: -50% 0; z-index: 2; color: var(--ink); font: 600 12px/1 var(--head); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; display: flex; flex-direction: column; align-items: center; gap: 10px; opacity: 0; animation: fade 1s 1.8s forwards; }
 .scroll-cue::after { content: ""; width: 1.5px; height: 40px; background: currentColor; transform-origin: top; animation: line 2s ease-in-out infinite; }
 @keyframes line { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
 
-/* ---------- marquee: frosted strip at the bottom of the hero ---------- */
-.marquee {
-  position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; overflow: hidden; padding: 18px 0; color: #fff;
-  background: linear-gradient(to bottom, rgba(255,255,255,.06), rgba(255,255,255,.26));
-  backdrop-filter: blur(16px) saturate(1.15); -webkit-backdrop-filter: blur(16px) saturate(1.15);
-  border-top: 1px solid rgba(255,255,255,.5);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
-}
-.marquee .track { display: flex; width: max-content; animation: slide 32s linear infinite; }
-.marquee:hover .track { animation-play-state: paused; }
-.marquee span { font: 700 clamp(22px, 3.2vw, 40px)/1 var(--head); text-shadow: 0 4px 24px rgba(40, 90, 10, .18); letter-spacing: -0.03em; padding: 0 28px; display: flex; align-items: center; gap: 56px; white-space: nowrap; }
-.marquee span::after { content: ""; width: .4em; height: .4em; background: rgba(255,255,255,.75); border-radius: 58% 42% 46% 54% / 52% 58% 42% 48%; }
-.marquee span:nth-child(even) { color: rgba(13, 20, 26, .5); text-shadow: none; }
-@keyframes slide { to { transform: translateX(-50%); } }
 
 /* ---------- generic section ---------- */
 section { position: relative; padding: clamp(80px, 12vw, 160px) var(--gutter); }
@@ -185,7 +170,7 @@ p { margin: 0 0 1em; }
 .sticker text { font: 700 11.5px var(--head); letter-spacing: .2em; text-transform: uppercase; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .about h2 { margin-bottom: 34px; }
-.about h2 em { font: 400 .5em var(--script); font-style: normal; color: var(--accent); display: inline-block; transform: rotate(-6deg) translateY(-.3em); margin-left: .1em; }
+.about h2 em { font: 600 .5em var(--script); font-style: normal; color: var(--accent); display: inline-block; transform: rotate(-6deg) translateY(-.3em); margin-left: .1em; }
 .awards { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; padding: 0; list-style: none; }
 .awards li { border: 1.5px solid var(--line); border-radius: 99px; padding: 9px 16px; font: 600 14px/1.2 var(--head); transition: background-color .3s, border-color .3s, transform .3s var(--ease); }
 .awards li:hover { background: var(--lime); border-color: transparent; color: var(--ink); transform: translateY(-3px) rotate(-1.5deg); }
@@ -193,7 +178,7 @@ p { margin: 0 0 1em; }
 .quote { max-width: 980px; margin: clamp(80px, 12vw, 160px) auto 0; text-align: center; font: 600 clamp(28px, 4.6vw, 60px)/1.12 var(--head); letter-spacing: -0.03em; }
 .quote .w { display: inline-block; opacity: .14; transition: opacity .5s; }
 .quote .w.lit { opacity: 1; }
-.quote small { display: block; font: 400 clamp(22px, 2.4vw, 30px) var(--script); color: var(--accent); margin-top: 20px; letter-spacing: 0; }
+.quote small { display: block; font: 600 clamp(28px, 3vw, 40px) var(--script); color: var(--accent); margin-top: 20px; letter-spacing: 0; }
 
 /* ---------- collection chapters ---------- */
 .chapter { padding: 0; }
@@ -206,7 +191,7 @@ p { margin: 0 0 1em; }
 .cover h2 { font-size: clamp(56px, 11vw, 180px); letter-spacing: -0.05em; }
 .cover h2 .ch { display: inline-block; transform: translateY(100%); opacity: 0; transition: transform 1s var(--ease), opacity .8s; transition-delay: calc(var(--i) * .045s); }
 .cover.in h2 .ch { transform: none; opacity: 1; }
-.cover .script { font: 400 clamp(22px, 3vw, 38px)/1.2 var(--script); margin-top: 12px; display: block; opacity: 0; transition: opacity 1s .7s; }
+.cover .script { font: 600 clamp(28px, 3.8vw, 50px)/1.1 var(--script); margin-top: 12px; display: block; opacity: 0; transition: opacity 1s .7s; }
 .cover.in .script { opacity: .95; }
 
 .story { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 96px); align-items: start; padding: clamp(70px, 10vw, 140px) var(--gutter); max-width: 1340px; margin: 0 auto; }
@@ -238,7 +223,7 @@ p { margin: 0 0 1em; }
 .piece dl { margin: 12px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; }
 .piece dt { color: var(--muted); }
 .piece dd { margin: 0; }
-.piece .note { margin-top: 10px; font: 400 20px/1.3 var(--script); color: var(--accent); }
+.piece .note { margin-top: 10px; font: 600 24px/1.2 var(--script); color: var(--accent); }
 
 /* mosaic */
 .mosaic { display: grid; grid-template-columns: 1.2fr .8fr 1fr; grid-auto-rows: clamp(140px, 19vw, 280px); gap: clamp(10px, 1.6vw, 20px); padding: clamp(60px, 8vw, 110px) var(--gutter) 0; max-width: 1340px; margin: 0 auto; }
@@ -278,7 +263,7 @@ p { margin: 0 0 1em; }
 
 /* ---------- contact ---------- */
 .contact { background: var(--lime); color: var(--ink); overflow: hidden; text-align: center; }
-.contact .script { font: 400 clamp(24px, 3.4vw, 42px)/1 var(--script); display: block; transform: rotate(-4deg); margin-bottom: 16px; }
+.contact .script { font: 600 clamp(32px, 4.4vw, 56px)/1 var(--script); display: block; transform: rotate(-4deg); margin-bottom: 16px; }
 .contact h2 { font-size: clamp(44px, 8.5vw, 124px); color: #fff; text-shadow: 0 10px 40px rgba(40, 90, 10, .2); }
 .contact .lead { max-width: 640px; margin: 28px auto 46px; }
 .mail { display: inline-flex; align-items: center; gap: 14px; font: 700 clamp(22px, 4vw, 48px)/1 var(--head); letter-spacing: -0.03em; text-decoration: none; background: var(--ink); color: #fff; padding: .6em 1em; border-radius: 99px; transition: transform .4s var(--ease), box-shadow .4s; position: relative; }
@@ -326,13 +311,8 @@ footer a:hover { color: #fff; }
   .story .side { order: -1; }
   .story .side .rv-img { aspect-ratio: 4/5; max-height: 72svh; }
   .story .side img { height: 100%; object-fit: cover; }
-  .pieces, .pieces.two {
-    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; padding: 0 var(--gutter) 10px;
-    scrollbar-width: none; overscroll-behavior-x: contain;
-  }
-  .pieces::-webkit-scrollbar { display: none; }
-  .piece { flex: 0 0 min(78vw, 380px); scroll-snap-align: center; }
-  .swipe-hint { display: flex !important; }
+  /* no sideways scroller on touch: pieces wrap so the page scrolls in one direction only */
+  .pieces, .pieces.two { grid-template-columns: repeat(2, 1fr); gap: 36px 16px; }
   .mosaic { grid-template-columns: 1fr 1fr; grid-auto-rows: 42vw; }
   .mosaic .wide { grid-column: span 2; }
   .lb .stage { padding: 64px 10px 10px; }
@@ -343,18 +323,16 @@ footer a:hover { color: #fff; }
   .hero { padding-top: 120px; }
   .blob.b1 { left: -6%; top: 10%; }
   .blob.b2 { right: -5%; top: 14%; }
-  .blob.b3 { right: -4%; bottom: 15%; }
-  .blob.b4 { left: 4%; bottom: 19%; }
+  .blob.b3 { right: -4%; bottom: 12%; }
+  .blob.b4 { left: 4%; bottom: 16%; }
   .cover { height: 86svh; }
   .process .pics { height: 120vw; }
   .contact .row a { flex: 1 1 100%; justify-content: center; }
+  .pieces, .pieces.two { grid-template-columns: 1fr; gap: 44px; }
   .mail { font-size: 21px; }
 }
 .pieces.pair { align-items: start; }
-@media (max-width: 900px) { .pieces.pair { display: grid; grid-template-columns: 1fr; overflow: visible; gap: 40px; } .pieces.pair .piece { flex: none; } }
-.swipe-hint { display: none; align-items: center; gap: 8px; justify-content: center; margin-top: 16px; font: 600 13px var(--head); color: var(--muted); }
-.swipe-hint::before { content: ""; width: 34px; height: 2px; background: currentColor; animation: nudge 1.6s ease-in-out infinite; }
-@keyframes nudge { 50% { transform: translateX(-10px); } }
+@media (max-width: 900px) { .pieces.pair { grid-template-columns: 1fr; gap: 40px; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -416,12 +394,6 @@ footer a:hover { color: #fff; }
     <p class="tag" data-type-cs="Sklo · Autorský design · Materiálové experimenty" data-type-en="Glass · Author design · Material experiments"><span class="tx"></span><span class="caret"></span></p>
   </div>
   <a class="scroll-cue" href="#autorka"><span lang="cs">Posunout</span><span lang="en">Scroll</span></a>
-  <div class="marquee" aria-hidden="true">
-    <div class="track">
-      <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
-      <span>Forbidden Fruits</span><span>Spiky</span><span>Marshmallow</span><span>Cut</span>
-    </div>
-  </div>
 </section>
 
 
@@ -497,7 +469,7 @@ footer a:hover { color: #fff; }
   </div>
   <div class="pieces">
     <figure class="piece rv" data-full="img/lici-1440.webp" data-cap="Liči · Forbidden Fruits">
-      <div class="ph"><img src="img/lici-960.webp" srcset="img/lici-480.webp 480w, img/lici-960.webp 960w, img/lici-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAACQAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JYwAAW8O7Q323EutoAP70JdZP/+aAMwbCuUgn4/pzlUCE6ttbC+nZvetICJDn8jsN4Ol8pPJ7F00+ICs5laAxI5twAA==)" alt="Váza Liči" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/lici-960.webp" srcset="img/lici-480.webp 480w, img/lici-960.webp 960w, img/lici-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmgAAABXRUJQVlA4IFwAAACQAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JYwAAW8O7Q323EutoAP70JdZP/+aAMwbCuUgn4/pzlUCE6ttbC+nZvetICJDn8jsN4Ol8pPJ7F00+ICs5laAxI5twAA==)" alt="Váza Liči" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Liči</span><span lang="en">Lychee</span> <span class="price">16 000 Kč</span></h3>
         <dl>
@@ -508,7 +480,7 @@ footer a:hover { color: #fff; }
       </figcaption>
     </figure>
     <figure class="piece rv" style="--d:.1s" data-full="img/kaktus-1440.webp" data-cap="Kaktus · Forbidden Fruits">
-      <div class="ph"><img src="img/kaktus-960.webp" srcset="img/kaktus-480.webp 480w, img/kaktus-960.webp 960w, img/kaktus-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAQBACdASoNABQAPu1iqU2ppaQiMAgBMB2JYwC7ACP7qHr6/HoBbWk9AAD+8tax4zxCX0nPv2nfMWQvBrGasY0xAttWkloHIlAqAsGyCy0xCf3+pPoqt2HQx550WDY1AAA=)" alt="Váza Kaktus" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/kaktus-960.webp" srcset="img/kaktus-480.webp 480w, img/kaktus-960.webp 960w, img/kaktus-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRmwAAABXRUJQVlA4IGAAAAAQBACdASoNABQAPu1iqU2ppaQiMAgBMB2JYwC7ACP7qHr6/HoBbWk9AAD+8tax4zxCX0nPv2nfMWQvBrGasY0xAttWkloHIlAqAsGyCy0xCf3+pPoqt2HQx550WDY1AAA=)" alt="Váza Kaktus" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Kaktus</span><span lang="en">Cactus</span> <span class="price">14 000 Kč</span></h3>
         <dl>
@@ -519,7 +491,7 @@ footer a:hover { color: #fff; }
       </figcaption>
     </figure>
     <figure class="piece rv" style="--d:.2s" data-full="img/salak-1440.webp" data-cap="Salak · Forbidden Fruits">
-      <div class="ph"><img src="img/salak-960.webp" srcset="img/salak-480.webp 480w, img/salak-960.webp 960w, img/salak-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAADwAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JQBdgBDwu4gQ6s5g7RcTAAP7y3BtxFltamyzCnWePDsISBgpp92VKGxvjNZ+LLHewP3FdoO5zRu4sBmvTdQDUdFoCX0wpo0uAAA==)" alt="Váza Salak" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/salak-960.webp" srcset="img/salak-480.webp 480w, img/salak-960.webp 960w, img/salak-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAADwAwCdASoNABQAPu1iqU2ppaQiMAgBMB2JQBdgBDwu4gQ6s5g7RcTAAP7y3BtxFltamyzCnWePDsISBgpp92VKGxvjNZ+LLHewP3FdoO5zRu4sBmvTdQDUdFoCX0wpo0uAAA==)" alt="Váza Salak" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>Salak <span class="price">14 000 Kč</span></h3>
         <dl>
@@ -530,7 +502,6 @@ footer a:hover { color: #fff; }
       </figcaption>
     </figure>
   </div>
-  <p class="swipe-hint"><span lang="cs">posuň do strany</span><span lang="en">swipe</span></p>
   <div class="mosaic">
     <div class="rv-img tall" data-full="img/ff-d1-1440.webp" data-cap="Forbidden Fruits"><img src="img/ff-d1-960.webp" srcset="img/ff-d1-480.webp 480w, img/ff-d1-960.webp 960w, img/ff-d1-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRm4AAABXRUJQVlA4IGIAAACwAwCdASoNABQAPu1iqk2ppaQiMAgBMB2JYwCdACHaRd7hCimnwAD+8QtwYqtYYku/Pp/wI2c7KSLvK9dXDPrxRjnKxizG8P84oNI97f32x+CpkNIrzoZolXjg6usfTYgAAA==)" alt="Vázy v trávě" loading="lazy"></div>
     <div class="rv-img" style="--d:.1s" data-full="img/ff-d2-1440.webp" data-cap="Forbidden Fruits · detail"><img src="img/ff-d2-960.webp" srcset="img/ff-d2-480.webp 480w, img/ff-d2-960.webp 960w, img/ff-d2-1440.webp 1440w" sizes="(max-width: 900px) 50vw, 33vw" style="background-image:url(data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAAAwBACdASoNABQAPu1iqU2ppaOiMAgBMB2JQBdmUABv6yCIPtpcvF7smoAA/kEvs6HR0u4MnoUTTSye4QoUUuHGuYju8qWsP3tBg99zFEhC+UoKcsNPSWF7JkDCaAAA)" alt="Detail povrchu s trny" loading="lazy"></div>
@@ -581,28 +552,27 @@ footer a:hover { color: #fff; }
   </div>
   <div class="pieces">
     <figure class="piece rv" data-full="img/spiky-bila-1440.webp" data-cap="Bílá · Spiky">
-      <div class="ph"><img src="img/spiky-bila-960.webp" srcset="img/spiky-bila-480.webp 480w, img/spiky-bila-960.webp 960w, img/spiky-bila-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAABQBACdASoOABQAPu1iqU2ppaOiMAgBMB2JbACdMoRwACVgRIKcQ1OfBjvAAP5xaIK5r7ij0gh8kU/G3ldB+ot7vHRY64/8jeLgpT36XTgi4OC6Jro2fZ6tzv0bRfK9390AVKOJVzhv+NpibgAAAA==)" alt="Bílá váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/spiky-bila-960.webp" srcset="img/spiky-bila-480.webp 480w, img/spiky-bila-960.webp 960w, img/spiky-bila-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRnoAAABXRUJQVlA4IG4AAABQBACdASoOABQAPu1iqU2ppaOiMAgBMB2JbACdMoRwACVgRIKcQ1OfBjvAAP5xaIK5r7ij0gh8kU/G3ldB+ot7vHRY64/8jeLgpT36XTgi4OC6Jro2fZ6tzv0bRfK9390AVKOJVzhv+NpibgAAAA==)" alt="Bílá váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Bílá</span><span lang="en">White</span> <span class="price">14 000 Kč</span></h3>
         <dl><dt><span lang="cs">Výška</span><span lang="en">Height</span></dt><dd>21 cm</dd><dt><span lang="cs">Šířka</span><span lang="en">Width</span></dt><dd>13 cm</dd></dl>
       </figcaption>
     </figure>
     <figure class="piece rv" style="--d:.1s" data-full="img/spiky-zelena-1440.webp" data-cap="Zelená · Spiky">
-      <div class="ph"><img src="img/spiky-zelena-960.webp" srcset="img/spiky-zelena-480.webp 480w, img/spiky-zelena-960.webp 960w, img/spiky-zelena-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAABwAwCdASoNABQAPu1iqU2ppaOiMAgBMB2JZQC7ACHgArrV0tAA/vNr+bqY3GHb2geHddhDBNisQSAAAAA=)" alt="Zelená váza Spiky" loading="lazy" style="object-position:62% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/spiky-zelena-960.webp" srcset="img/spiky-zelena-480.webp 480w, img/spiky-zelena-960.webp 960w, img/spiky-zelena-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRkgAAABXRUJQVlA4IDwAAABwAwCdASoNABQAPu1iqU2ppaOiMAgBMB2JZQC7ACHgArrV0tAA/vNr+bqY3GHb2geHddhDBNisQSAAAAA=)" alt="Zelená váza Spiky" loading="lazy" style="object-position:62% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Zelená</span><span lang="en">Green</span> <span class="price">27 000 Kč</span></h3>
         <dl><dt><span lang="cs">Výška</span><span lang="en">Height</span></dt><dd>33 cm</dd><dt><span lang="cs">Šířka</span><span lang="en">Width</span></dt><dd>14 cm</dd></dl>
       </figcaption>
     </figure>
     <figure class="piece rv" style="--d:.2s" data-full="img/spiky-cervena-1440.webp" data-cap="Červená · Spiky">
-      <div class="ph"><img src="img/spiky-cervena-960.webp" srcset="img/spiky-cervena-480.webp 480w, img/spiky-cervena-960.webp 960w, img/spiky-cervena-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAACQBACdASoOABQAPu1kqk4ppaQiMAgBMB2JbACdMoR3GQAu2YBivhxG93ckyIAA/qJVPceCcnl9gv+QtOhJatXkI1odh5vvk9eO76Y4Tv4+7WDw7/0YB2+kvRUDeGxCOoWmZY4VQubqS7xvQ1yKQ9KAwBmpfOPqpJGULd8dn/j/rPdBiCkAyfRvNfsp5gAA)" alt="Červená váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/spiky-cervena-960.webp" srcset="img/spiky-cervena-480.webp 480w, img/spiky-cervena-960.webp 960w, img/spiky-cervena-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 30vw" style="background-image:url(data:image/webp;base64,UklGRpoAAABXRUJQVlA4II4AAACQBACdASoOABQAPu1kqk4ppaQiMAgBMB2JbACdMoR3GQAu2YBivhxG93ckyIAA/qJVPceCcnl9gv+QtOhJatXkI1odh5vvk9eO76Y4Tv4+7WDw7/0YB2+kvRUDeGxCOoWmZY4VQubqS7xvQ1yKQ9KAwBmpfOPqpJGULd8dn/j/rPdBiCkAyfRvNfsp5gAA)" alt="Červená váza Spiky" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3><span lang="cs">Červená</span><span lang="en">Red</span> <span class="price ask"><span lang="cs">na objednávku</span><span lang="en">to order</span></span></h3>
         <p class="note"><span lang="cs">Aktuálně na výstavě, další kus je možné vyrobit na objednávku.</span><span lang="en">Currently on exhibition – another piece can be made to order.</span></p>
       </figcaption>
     </figure>
   </div>
-  <p class="swipe-hint"><span lang="cs">posuň do strany</span><span lang="en">swipe</span></p>
   <div class="tech">
     <details class="rv">
       <summary><span lang="cs">Technické informace</span><span lang="en">Technical details</span><span class="pl" aria-hidden="true"></span></summary>
@@ -646,7 +616,7 @@ footer a:hover { color: #fff; }
   </div>
   <div class="pieces two">
     <figure class="piece rv" data-full="img/mini-1-1440.webp" data-cap="1. Mini · Marshmallow">
-      <div class="ph"><img src="img/mini-1-960.webp" srcset="img/mini-1-480.webp 480w, img/mini-1-960.webp 960w, img/mini-1-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaAC/OCHf4/Nl0cHmgAD+82v52cqvtuRs5s1CYPJxB+10BcexO+oQvCAr2eWoQV4/xF9W02m2gAAA)" alt="Objekt 1. Mini" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/mini-1-960.webp" srcset="img/mini-1-480.webp 480w, img/mini-1-960.webp 960w, img/mini-1-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRl4AAABXRUJQVlA4IFIAAACwAwCdASoUABAAPu1iqU2ppaOiMAgBMB2JaAC/OCHf4/Nl0cHmgAD+82v52cqvtuRs5s1CYPJxB+10BcexO+oQvCAr2eWoQV4/xF9W02m2gAAA)" alt="Objekt 1. Mini" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>1. Mini <span class="price">8 000 Kč</span></h3>
         <dl>
@@ -656,7 +626,7 @@ footer a:hover { color: #fff; }
       </figcaption>
     </figure>
     <figure class="piece rv" style="--d:.1s" data-full="img/mini-2-1440.webp" data-cap="2. Mini · Marshmallow">
-      <div class="ph"><img src="img/mini-2-960.webp" srcset="img/mini-2-480.webp 480w, img/mini-2-960.webp 960w, img/mini-2-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAwBACdASoSABQAPu1qq1EppaOiqAqpMB2JaQDQGBEdnsVcDX3kzajMEjAA/u/G+G03LPFFx4oPW79RMCOIAQhKfxbG8u4iQAA=)" alt="Objekt 2. Mini" loading="lazy" style="object-position:80% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/mini-2-960.webp" srcset="img/mini-2-480.webp 480w, img/mini-2-960.webp 960w, img/mini-2-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRlQAAABXRUJQVlA4IEgAAAAwBACdASoSABQAPu1qq1EppaOiqAqpMB2JaQDQGBEdnsVcDX3kzajMEjAA/u/G+G03LPFFx4oPW79RMCOIAQhKfxbG8u4iQAA=)" alt="Objekt 2. Mini" loading="lazy" style="object-position:80% 50%"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>2. Mini <span class="price">8 000 Kč</span></h3>
         <dl>
@@ -666,7 +636,6 @@ footer a:hover { color: #fff; }
       </figcaption>
     </figure>
   </div>
-  <p class="swipe-hint"><span lang="cs">posuň do strany</span><span lang="en">swipe</span></p>
   <div class="tech">
     <details class="rv">
       <summary><span lang="cs">Technické informace</span><span lang="en">Technical details</span><span class="pl" aria-hidden="true"></span></summary>
@@ -710,7 +679,7 @@ footer a:hover { color: #fff; }
   </div>
   <div class="pieces two pair">
     <figure class="piece rv" data-full="img/cut-trio-1440.webp" data-cap="Cut">
-      <div class="ph"><img src="img/cut-trio-960.webp" srcset="img/cut-trio-480.webp 480w, img/cut-trio-960.webp 960w, img/cut-trio-1440.webp 1440w" sizes="(max-width: 900px) 78vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADQAwCdASoUAA0APu1kqU2ppaOiMAgBMB2JZwAAW+pnDi0UkfZDAAAA/u/EXONFKAWcIeKUaXqS9Z8LI/Oq7zKBDAA=)" alt="Tři schránky Cut s kožešinou" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
+      <div class="ph"><img src="img/cut-trio-960.webp" srcset="img/cut-trio-480.webp 480w, img/cut-trio-960.webp 960w, img/cut-trio-1440.webp 1440w" sizes="(max-width: 600px) 92vw, (max-width: 900px) 46vw, 45vw" style="background-image:url(data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADQAwCdASoUAA0APu1kqU2ppaOiMAgBMB2JZwAAW+pnDi0UkfZDAAAA/u/EXONFKAWcIeKUaXqS9Z8LI/Oq7zKBDAA=)" alt="Tři schránky Cut s kožešinou" loading="lazy"><span class="zoom" aria-hidden="true">＋</span></div>
       <figcaption>
         <h3>Cut <span class="price">25 000 Kč</span></h3>
         <dl>
